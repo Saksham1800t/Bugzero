@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.62] - 2026-11-29
+
 ### Changed
 
 - **`.npmrc`, `.netrc` and `.pypirc` are now treated as secret files**, because they can hold registry or
