@@ -13,6 +13,7 @@ import {
   detectPackageManager,
   resolveMaxAttempts,
   resolveMaxTokens,
+  resolveMaxToolRequests,
   resolvePatience,
   resolveTimeoutMs,
   REPORT_FILENAME,
@@ -123,6 +124,9 @@ program
   .option("--patience <n>", "Stop early after this many attempts in a row make no progress (default 2, 0 turns it off)")
   .option("--max-tokens <n>", "Limit the AI tokens the run may use, the report included (default no limit, 0 for none)")
   .option("--no-focus-tests", "Always run the full build, lint and tests, instead of re-running only the failing test files between attempts")
+  .option("--tools", "Let the AI model ask to read and search project files before proposing a fix (off by default; sends more of your code)")
+  .option("--no-tools", "Do not offer those tools, even if .bugzerorc turns them on")
+  .option("--max-tool-requests <n>", "With tools, the most such requests per attempt, 1 to 20 (default 3)")
   .option("--dry-run", "Analyse only — print what would be fixed without writing files", false)
   .option("--approve", "Show each proposed fix as a diff and ask before writing it (needs an interactive terminal)")
   .option("--print-prompt", "Print the exact prompt that would be sent to the AI model, then stop (nothing is sent, no files are written)")
@@ -143,6 +147,10 @@ program
       resolveMaxTokens(maxTokens, undefined); // likewise for --max-tokens
       // Commander gives true unless --no-focus-tests was passed; only an explicit false should beat .bugzerorc.
       const focusTests: boolean | undefined = opts.focusTests === false ? false : undefined;
+      // Undefined unless --tools or --no-tools was passed, so that .bugzerorc decides.
+      const tools: boolean | undefined = opts.tools;
+      const maxToolRequests = opts.maxToolRequests === undefined ? undefined : Number(opts.maxToolRequests);
+      resolveMaxToolRequests(maxToolRequests, undefined); // a bad value fails here too
       const dryRun: boolean = opts.dryRun;
 
       // Approval only matters when something would be written, so --dry-run and --print-prompt do not need it.
@@ -181,6 +189,8 @@ program
         patience,
         focusTests,
         maxTokens,
+        tools,
+        maxToolRequests,
       });
 
       if (result.promptPreview !== undefined) {

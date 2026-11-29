@@ -101,7 +101,7 @@ bugzero rescue
 
 - **Backups on every patch.** Each file BugZero modifies gets a `.opspilot.bak` copy of its original content first. The backup is written once per run, so it always restores what you had, even if the fix took several attempts. A leftover backup from an earlier run is replaced.
 - **Project boundary.** BugZero only reads and edits files inside the project you point it at. A patch whose path leaves the project (with `../`, an absolute path elsewhere, or a symlink or junction that points out) is refused before any file changes, and the model is told why. Files outside the project are never added to what is sent to the model, even if an error log mentions them.
-- **Protected files.** BugZero never edits secrets (`.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc`, `.pypirc`), `.git/`, CI configuration (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, and similar), lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), `node_modules/`, or its own `.opspilot.bak` backups. A patch to one of them is refused before any file changes, and the model is told to fix the problem elsewhere. Secret files are also never sent to the model, even if an error log names them. You can adjust the list in `.bugzerorc` (see Configuration).
+- **Protected files.** BugZero never edits secrets (`.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc`, `.pypirc`), `.git/`, CI configuration (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, and similar), lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), `node_modules/`, or its own `.opspilot.bak` backups. A patch to one of them is refused before any file changes, and the model is told to fix the problem elsewhere. Secret files are also never sent to the model, even if an error log names them. You can adjust the list in `.bugzerorc` (see Configuration). Files you add with `protect` also cannot be read or searched by the model when you use `--tools`.
 - **Dry-run mode.** `bugzero rescue --dry-run` runs validation and error analysis, but makes no fix attempts and never modifies your source files (it still writes a report that diagnoses the failures it found). It exits with code 1 if it found failures and 0 if everything already passes, so you can use it as a check in scripts.
 - **Prompt size limits.** Very long error output and very large source files are shortened before being sent to the model (for logs, the start and end are kept), so a big failure can't exceed the model's context window or waste tokens.
 - **Command timeouts.** `--timeout <seconds>` (available on both `hunt` and `rescue`) stops any build, lint, or test command that runs longer than that. It kills the whole process tree rather than just the shell, so a hung test run cannot linger in the background, and the step is reported as failed along with whatever output it produced. Without it, a command that hangs will hang BugZero too, so it is worth setting in CI.
@@ -232,6 +232,8 @@ The whole proposed fix is shown at once, because a fix that spans several files 
 
 **Token budget.** `--max-tokens <n>` (or `"maxTokens"` in `.bugzerorc`) limits the AI tokens one `rescue` run may use, fix attempts and the report together; there is no limit unless you set one. Before each request BugZero estimates the prompt (about 4 characters per token) and caps the reply to what is left, up to 8192 tokens. If less than 500 tokens would remain for a reply, the request is not made: the run stops and says so, and the report is written from the raw results without the AI. Because the prompt is only estimated, a run can finish somewhat above the number you give, so treat it as a guard against runaway cost rather than an exact cap. A model that does not report its token usage is counted by the same estimate, and BugZero says when the total includes estimates. `0` means no limit. `hunt` is not covered; use `--no-ai-report` there.
 
+**Letting the model look further.** With `rescue --tools` (or `"tools": true` in `.bugzerorc`), the model may ask to read files, or to search the project for a piece of text, before it proposes a fix. **This sends more of your code to the model**, and each request is another AI call that costs tokens, so it is off by default. Each attempt allows up to 3 requests (`--max-tool-requests`, or `maxToolRequests`, from 1 to 20). One request reads at most 5 files, up to 20,000 characters of each and 60,000 in total, with line ranges for longer files. A search matches plain text, ignoring case, and returns up to 50 lines, at most 10 from one file. Secrets, files listed in `protect`, `.git`, `node_modules`, `build` and `dist` folders, BugZero's backups and anything outside the project are never read or searched. Each request is logged with what is sent for it, and counts against `--max-tokens`. `--no-tools` turns it off for one run.
+
 <details>
 <summary><strong>Options for <code>rescue</code></strong></summary>
 
@@ -242,6 +244,8 @@ The whole proposed fix is shown at once, because a fix that spans several files 
 | `--timeout <seconds>` | `-t` | none | Stop any build, lint, or test command that runs longer than this many seconds |
 | `--patience <n>` | | `2` | Stop early after this many attempts in a row make no progress. `0` turns it off |
 | `--max-tokens <n>` | | none | Limit the AI tokens the run may use, the report included. `0` means no limit |
+| `--tools` | | off | Let the model ask to read and search project files before proposing a fix. Sends more of your code. `--no-tools` overrides `.bugzerorc` |
+| `--max-tool-requests <n>` | | `3` | With tools, the most such requests per attempt, 1 to 20 |
 | `--no-focus-tests` | | off | Always run the full build, lint and tests, instead of re-running only the failing test files between attempts |
 | `--dry-run` | | `false` | Analyze only — no files will be written |
 | `--approve` | | `false` | Show each proposed fix as a diff and ask before writing it. Needs an interactive terminal |
@@ -302,8 +306,8 @@ bugzero rescue --json --dry-run | jq -r '.outcome'
 
 BugZero runs your build, lint and tests on your own machine. The only time your code can leave it is when BugZero asks an AI model for help, through [OpenRouter](https://openrouter.ai) with your own API key.
 
-- **What is sent:** the error output of the failing command and the contents of the project's source files that output mentions (each shortened to a size limit), plus your project folder's path. Nothing is sent when your project already passes.
-- **What is never sent:** files outside your project, secret files (`.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc`, `.pypirc`), `node_modules`, build output and `.git`. BugZero cannot recognise a secret by its content, so a password that your build prints is sent like any other text.
+- **What is sent:** the error output of the failing command and the contents of the project's source files that output mentions (each shortened to a size limit), plus your project folder's path. With `--tools`, also the files and search results the model asks for. Nothing is sent when your project already passes.
+- **What is never sent:** files outside your project, secret files (`.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc`, `.pypirc`), `node_modules`, build output and `.git`. With `--tools`, files you list in `protect` are never read or searched either. BugZero cannot recognise a secret by its content, so a password that your build prints is sent like any other text.
 - **See it first:** `bugzero rescue --print-prompt` prints the exact prompt and sends nothing.
 - **Stay offline:** `bugzero hunt --no-ai-report` makes no network call.
 - There is no telemetry, analytics or update check.
@@ -323,18 +327,22 @@ BugZero reads a `.bugzerorc` JSON file in your target project directory to pick 
   "allow": [".env.example"],
   "patience": 2,
   "focusTests": true,
-  "maxTokens": 100000
+  "maxTokens": 100000,
+  "tools": false,
+  "maxToolRequests": 3
 }
 ```
 
 | Key | Meaning |
 |---|---|
 | `model` | The OpenRouter model to use. Set it with `bugzero vibe`. |
-| `protect` | Extra files BugZero must never edit, added to the built-in list (see Protected files above). |
+| `protect` | Extra files BugZero must never edit, added to the built-in list (see Protected files above). With tools on, the model cannot read or search them either. |
 | `allow` | Files from the built-in list that BugZero may edit and read after all, such as `.env.example`. A `protect` pattern still wins. |
 | `patience` | How many attempts in a row may make no progress before `rescue` stops early. Default 2, `0` turns it off. `--patience` overrides it. |
 | `focusTests` | Set to `false` to always run the full pipeline, instead of re-running only the failing test files between attempts. Default `true`. `--no-focus-tests` overrides it. |
 | `maxTokens` | The most AI tokens a `rescue` run may use, the report included. Not set or `0` means no limit. `--max-tokens` overrides it. |
+| `tools` | Set to `true` to let the model ask to read and search project files during `rescue`, which sends more of your code. Default `false`. `--tools` and `--no-tools` override it. |
+| `maxToolRequests` | With tools, the most requests per fix attempt, from 1 to 20. Default 3. `--max-tool-requests` overrides it. |
 
 Patterns are relative to the project and ignore case. `*` matches within a folder, `**` matches across folders, `?` matches one character, and a trailing `/` means a folder and everything in it. A pattern with no `/` matches that name at any depth, so `.env.*` also covers `apps/web/.env.local`; a pattern with a `/` is anchored to the project root. All keys are optional.
 

@@ -72,3 +72,36 @@ export function resolvePatience(flag: number | undefined, configured: unknown): 
   }
   return value;
 }
+
+/**
+ * Whether the model may ask to read and search the project: `--tools` or `--no-tools` if given, else `tools` from
+ * `.bugzerorc`, else no, because it sends more of the project. Anything in `.bugzerorc` that is not true or false
+ * is rejected, naming the file, rather than being ignored.
+ */
+export function resolveTools(flag: boolean | undefined, configured: unknown): boolean {
+  if (flag !== undefined) return flag;
+  if (configured === undefined) return false;
+  if (typeof configured !== "boolean") {
+    throw new Error(`tools in .bugzerorc must be true or false (received ${JSON.stringify(configured)}).`);
+  }
+  return configured;
+}
+
+/** With tools on, how many requests the model may make in each attempt, unless set otherwise. */
+export const DEFAULT_MAX_TOOL_REQUESTS = 3;
+/** A higher limit is far more likely to be a slip than a plan, and every request costs tokens. */
+const HIGHEST_MAX_TOOL_REQUESTS = 20;
+
+/**
+ * The most tool requests per attempt: the `--max-tool-requests` flag if given, else `maxToolRequests` from
+ * `.bugzerorc`, else the default. A value outside 1 to 20 is rejected, naming where it came from.
+ */
+export function resolveMaxToolRequests(flag: number | undefined, configured: unknown): number {
+  const source = flag !== undefined ? "--max-tool-requests" : "maxToolRequests in .bugzerorc";
+  const value = flag !== undefined ? flag : configured;
+  if (value === undefined) return DEFAULT_MAX_TOOL_REQUESTS;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > HIGHEST_MAX_TOOL_REQUESTS) {
+    throw new Error(`${source} must be a whole number from 1 to ${HIGHEST_MAX_TOOL_REQUESTS} (received ${JSON.stringify(value) ?? String(value)}).`);
+  }
+  return value;
+}

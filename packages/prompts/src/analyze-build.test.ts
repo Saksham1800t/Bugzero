@@ -4,7 +4,7 @@ import path from "path";
 import { createProtectedPathRules } from "@opspilot/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildAnalysisPrompt, truncateLogs } from "./analyze-build";
-import { FILE_REQUEST_EXAMPLE } from "./file-requests";
+import { FILE_REQUEST_EXAMPLE, SEARCH_REQUEST_EXAMPLE } from "./tool-instructions";
 
 describe("truncateLogs", () => {
   it("returns short logs unchanged", () => {
@@ -194,21 +194,30 @@ describe("buildAnalysisPrompt", () => {
     });
   });
 
-  describe("asking for files", () => {
-    it("is not offered unless it is switched on", () => {
-      const prompt = buildAnalysisPrompt("error TS2304", tmpDir);
+  describe("tools for looking further", () => {
+    it.each([undefined, 0])("are not offered when the number of requests is %s", (toolRequests) => {
+      const prompt = buildAnalysisPrompt("error TS2304", tmpDir, { toolRequests });
 
+      expect(prompt).toBe(buildAnalysisPrompt("error TS2304", tmpDir));
       expect(prompt).not.toContain("read_file");
+      expect(prompt).not.toContain('"tool"');
     });
 
-    it("adds only the instructions, with the limits, when switched on", () => {
+    it("add only the instructions, with the limits, when requests are allowed", () => {
       const without = buildAnalysisPrompt("error TS2304", tmpDir);
-      const prompt = buildAnalysisPrompt("error TS2304", tmpDir, { fileRequests: true });
+      const prompt = buildAnalysisPrompt("error TS2304", tmpDir, { toolRequests: 4 });
 
       expect(prompt.startsWith(without)).toBe(true);
       expect(prompt).toContain(FILE_REQUEST_EXAMPLE);
+      expect(prompt).toContain(SEARCH_REQUEST_EXAMPLE);
+      expect(prompt).toContain("up to 4 requests");
       expect(prompt).toContain("at most 5 files");
       expect(prompt).toContain("startLine");
+      expect(prompt).toContain("not a pattern or regular expression");
+    });
+
+    it("says request, not requests, when only one is allowed", () => {
+      expect(buildAnalysisPrompt("error", tmpDir, { toolRequests: 1 })).toContain("up to 1 request in");
     });
   });
 

@@ -26324,6 +26324,8 @@ var require_dist = __commonJS({
       ...DEFAULT_SECRET_PATTERNS,
       ".git/",
       "node_modules/",
+      "build/",
+      "dist/",
       "*.opspilot.bak",
       "*.opspilot.bak.sha"
     ];
@@ -26395,16 +26397,11 @@ var require_dist = __commonJS({
         if (firstMatch(allowed, normalized)) return void 0;
         return firstMatch(matchers, normalized)?.pattern;
       };
+      const blockedOrProtected = (matchers, relPath) => firstMatch(extra, normalizePath(relPath))?.pattern ?? blockedUnlessAllowed(matchers, relPath);
       return {
-        editBlockedBy(relPath) {
-          const normalized = normalizePath(relPath);
-          const own = firstMatch(extra, normalized);
-          if (own) return own.pattern;
-          if (firstMatch(allowed, normalized)) return void 0;
-          return firstMatch(defaults, normalized)?.pattern;
-        },
+        editBlockedBy: (relPath) => blockedOrProtected(defaults, relPath),
         secretBlockedBy: (relPath) => blockedUnlessAllowed(secrets, relPath),
-        readBlockedBy: (relPath) => blockedUnlessAllowed(unreadable, relPath)
+        readBlockedBy: (relPath) => blockedOrProtected(unreadable, relPath)
       };
     }
     function toRelative(root, target) {
@@ -111052,8 +111049,12 @@ var require_dist10 = __commonJS({
       MAX_FILES_PER_REQUEST: () => MAX_FILES_PER_REQUEST,
       MAX_REQUESTED_FILE_CHARS: () => MAX_REQUESTED_FILE_CHARS,
       MAX_REQUEST_CHARS: () => MAX_REQUEST_CHARS,
+      MAX_SEARCH_MATCHES: () => MAX_SEARCH_MATCHES,
+      MAX_SEARCH_MATCHES_PER_FILE: () => MAX_SEARCH_MATCHES_PER_FILE,
+      MAX_SEARCH_TEXT_CHARS: () => MAX_SEARCH_TEXT_CHARS,
+      SEARCH_REQUEST_EXAMPLE: () => SEARCH_REQUEST_EXAMPLE,
       buildAnalysisPrompt: () => buildAnalysisPrompt,
-      fileRequestInstructions: () => fileRequestInstructions,
+      toolInstructions: () => toolInstructions,
       truncateLogs: () => truncateLogs
     });
     module2.exports = __toCommonJS2(index_exports);
@@ -111063,14 +111064,26 @@ var require_dist10 = __commonJS({
     var MAX_FILES_PER_REQUEST = 5;
     var MAX_REQUESTED_FILE_CHARS = 2e4;
     var MAX_REQUEST_CHARS = 6e4;
+    var MAX_SEARCH_TEXT_CHARS = 200;
+    var MAX_SEARCH_MATCHES = 50;
+    var MAX_SEARCH_MATCHES_PER_FILE = 10;
     var FILE_REQUEST_EXAMPLE = '{"tool": "read_file", "files": [{"path": "src/types.ts"}, {"path": "src/server.ts", "startLine": 200, "endLine": 320}]}';
-    function fileRequestInstructions() {
-      return `### Asking for files
-If you cannot write a correct fix without seeing a file that is not shown above, reply with ONLY a request like this instead of a fix:
+    var SEARCH_REQUEST_EXAMPLE = '{"tool": "search", "text": "interface User", "path": "src"}';
+    function toolInstructions(maxRequests) {
+      return `### Looking at more of the project
+If you cannot write a correct fix from what is shown above, you may look further first: reply with ONLY one of the requests below instead of a fix. You may make up to ${maxRequests} request${maxRequests === 1 ? "" : "s"} in this attempt.
+
+To read files:
 ${FILE_REQUEST_EXAMPLE}
 - "path" is relative to the project root. "startLine" and "endLine" are optional.
 - One request may ask for at most ${MAX_FILES_PER_REQUEST} files. At most ${MAX_REQUESTED_FILE_CHARS} characters of each file, and ${MAX_REQUEST_CHARS} in total, are returned; use line ranges to see the rest.
-- Secret files, .git and node_modules are never shown.`;
+
+To find the lines that contain a piece of text:
+${SEARCH_REQUEST_EXAMPLE}
+- The text is matched exactly, ignoring case. It is not a pattern or regular expression.
+- "path" is optional and limits the search to one folder or file. At most ${MAX_SEARCH_MATCHES} matching lines are returned.
+
+Secret and protected files, .git, node_modules and build output are never shown or searched.`;
     }
     var MAX_LOG_CHARS = 2e4;
     var MAX_FILE_CHARS = 2e4;
@@ -111244,9 +111257,9 @@ ${w}`).join("\n\n")}
       }
       compilerLogs = truncateLogs(compilerLogs);
       const contextSection = getContextFiles(compilerLogs, cwd, options.rules ?? (0, import_shared2.createProtectedPathRules)());
-      const fileRequestSection = options.fileRequests ? `
+      const toolSection = options.toolRequests ? `
 
-${fileRequestInstructions()}` : "";
+${toolInstructions(options.toolRequests)}` : "";
       return `You are an expert software engineer specialising in fixing build, lint, and test failures.
 
 A project located at "${cwd}" failed to build. Here is the error output (very long output is shortened in the middle):
@@ -111280,7 +111293,7 @@ Critical rules:
 - Each "search" must be an EXACT character-for-character substring of that file's current content.
 - Each "replace" must be syntactically valid code.
 - If two patches target the same file, list them in the order they should be applied, and make sure each "search" reflects the file's content *after* the previous patch in this list has been applied to it.
-- Do NOT add backticks, markdown, or any text outside the JSON object.${fileRequestSection}`;
+- Do NOT add backticks, markdown, or any text outside the JSON object.${toolSection}`;
     }
   }
 });
@@ -112327,13 +112340,15 @@ var require_dist12 = __commonJS({
 var require_dist13 = __commonJS({
   "../../packages/agents/dist/index.js"(exports2, module2) {
     "use strict";
+    var __create2 = Object.create;
     var __defProp2 = Object.defineProperty;
     var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
     var __getOwnPropNames2 = Object.getOwnPropertyNames;
+    var __getProtoOf2 = Object.getPrototypeOf;
     var __hasOwnProp2 = Object.prototype.hasOwnProperty;
-    var __export2 = (target, all) => {
+    var __export2 = (target2, all) => {
       for (var name in all)
-        __defProp2(target, name, { get: all[name], enumerable: true });
+        __defProp2(target2, name, { get: all[name], enumerable: true });
     };
     var __copyProps2 = (to, from, except, desc) => {
       if (from && typeof from === "object" || typeof from === "function") {
@@ -112343,6 +112358,14 @@ var require_dist13 = __commonJS({
       }
       return to;
     };
+    var __toESM2 = (mod, isNodeMode, target2) => (target2 = mod != null ? __create2(__getProtoOf2(mod)) : {}, __copyProps2(
+      // If the importer is in node compatibility mode or this is not an ESM
+      // file that has been converted to a CommonJS file using a Babel-
+      // compatible transform (i.e. "__esModule" has not been set), then set
+      // "default" to the CommonJS "module.exports" for node compatibility.
+      isNodeMode || !mod || !mod.__esModule ? __defProp2(target2, "default", { value: mod, enumerable: true }) : target2,
+      mod
+    ));
     var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
     var index_exports = {};
     __export2(index_exports, {
@@ -112481,6 +112504,16 @@ var require_dist13 = __commonJS({
         reducer: (_, value) => value,
         default: () => null
       }),
+      /** Whether the model may ask to read and search the project before proposing a fix */
+      tools: (0, import_langgraph.Annotation)({
+        reducer: (_, value) => value,
+        default: () => false
+      }),
+      /** With tools on, the most requests to read or search in each attempt */
+      maxToolRequests: (0, import_langgraph.Annotation)({
+        reducer: (_, value) => value ?? 3,
+        default: () => 3
+      }),
       /** Per-command timeout in milliseconds for validation steps (undefined = no limit) */
       timeoutMs: (0, import_langgraph.Annotation)({
         reducer: (_, value) => value,
@@ -112488,7 +112521,7 @@ var require_dist13 = __commonJS({
       })
     });
     var import_ai_provider = require_dist9();
-    var import_prompts = require_dist10();
+    var import_prompts5 = require_dist10();
     var import_config = require_dist11();
     var import_patcher = require_dist12();
     var import_analyzers2 = require_dist2();
@@ -112527,62 +112560,436 @@ var require_dist13 = __commonJS({
       if (snapshot.errorCount === null) return `output it cannot count${where}`;
       return `${snapshot.errorCount} error${snapshot.errorCount === 1 ? "" : "s"}${where}`;
     }
+    var import_prompts4 = require_dist10();
     var import_shared2 = require_dist();
+    var import_shared3 = require_dist();
+    function oneLine(text) {
+      return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").slice(0, 500);
+    }
+    function fenced(content) {
+      const longest = Math.max(0, ...(content.match(/`+/g) ?? []).map((run2) => run2.length));
+      const fence = "`".repeat(Math.max(3, longest + 1));
+      return `${fence}
+${content}${content.endsWith("\n") ? "" : "\n"}${fence}`;
+    }
+    function neverShown(pattern) {
+      return `files matching "${pattern}" are never shown (secrets, protected files, .git, node_modules, build output and BugZero's backups).`;
+    }
+    function locate(cwd, requested, rules) {
+      const resolved = (0, import_shared3.resolveInsideProject)(cwd, requested);
+      if (!resolved.ok) return { ok: false, reason: resolved.error };
+      const relPaths = (0, import_shared3.projectRelativePaths)(cwd, resolved.absolutePath);
+      if (relPaths.some((rel) => rel.includes(":"))) return { ok: false, reason: 'the path contains ":".' };
+      for (const rel of relPaths) {
+        const pattern = rules.readBlockedBy(rel);
+        if (pattern !== void 0) return { ok: false, reason: neverShown(pattern) };
+      }
+      return { ok: true, absolutePath: resolved.absolutePath, relPath: relPaths[0] };
+    }
+    var import_fs2 = __toESM2(require("fs"));
+    var import_prompts = require_dist10();
+    var MAX_LOADABLE_BYTES = 5 * 1024 * 1024;
+    function notShown(name, reason) {
+      return { text: `--- File: ${oneLine(name)} ---
+Not shown: ${oneLine(reason)}`, used: 0, refused: oneLine(name) };
+    }
+    function load(cwd, requested, rules) {
+      const found = locate(cwd, requested, rules);
+      if (!found.ok) return found;
+      try {
+        const stats = import_fs2.default.statSync(found.absolutePath);
+        if (stats.isDirectory()) return { ok: false, reason: "that is a folder, not a file." };
+        if (!stats.isFile()) return { ok: false, reason: "that is not a regular file." };
+        if (stats.size > MAX_LOADABLE_BYTES) return { ok: false, reason: "the file is too large to read." };
+        const bytes = import_fs2.default.readFileSync(found.absolutePath);
+        if (bytes.includes(0)) return { ok: false, reason: "it looks like a binary file." };
+        return { ok: true, relPath: found.relPath, content: bytes.toString("utf-8") };
+      } catch (error) {
+        const missing = error.code === "ENOENT";
+        return { ok: false, reason: missing ? "there is no such file." : "the file could not be read." };
+      }
+    }
+    function readOne(cwd, request2, rules, remaining) {
+      const file = load(cwd, request2.path, rules);
+      if (!file.ok) return notShown(request2.path, file.reason);
+      const name = oneLine(file.relPath);
+      if (file.content === "") {
+        return { text: `--- File: ${name} ---
+(the file is empty)`, used: 0, sent: `${name} (empty)` };
+      }
+      const lines = file.content.split(/(?<=\n)/);
+      const total = lines.length;
+      const start = request2.startLine ?? 1;
+      if (start > total) {
+        return notShown(file.relPath, `the file has only ${total} line${total === 1 ? "" : "s"}.`);
+      }
+      const end = Math.min(request2.endLine ?? total, total);
+      const limit = Math.min(import_prompts.MAX_REQUESTED_FILE_CHARS, remaining);
+      let content = "";
+      let last = start - 1;
+      while (last < end && content.length + lines[last].length <= limit) {
+        content += lines[last];
+        last++;
+      }
+      let note = "";
+      if (last < start) {
+        if (limit < import_prompts.MAX_REQUESTED_FILE_CHARS) {
+          return notShown(file.relPath, "this request has reached its size limit. Ask for this file again.");
+        }
+        content = lines[start - 1].slice(0, limit);
+        last = start;
+        note = `
+[Cut here: line ${start} is longer than the limit.${start < total ? ` To see what follows it, ask for "startLine": ${start + 1}.` : ""}]`;
+      } else if (last < end) {
+        const left = total - last;
+        note = `
+[Cut here by the size limit: ${left} more line${left === 1 ? "" : "s"} in this file. To see them, ask for "startLine": ${last + 1}.]`;
+      }
+      const range = `lines ${start}-${last} of ${total}`;
+      return {
+        text: `--- File: ${name} (${range}) ---
+${fenced(content)}${note}`,
+        used: content.length,
+        sent: `${name} (${range})`
+      };
+    }
+    function readRequestedFiles(cwd, files, rules) {
+      let remaining = import_prompts.MAX_REQUEST_CHARS;
+      const sections = files.slice(0, import_prompts.MAX_FILES_PER_REQUEST).map((request2) => {
+        const section = readOne(cwd, request2, rules, remaining);
+        remaining -= section.used;
+        return section;
+      });
+      const texts = sections.map((section) => section.text);
+      const extra = files.length - import_prompts.MAX_FILES_PER_REQUEST;
+      if (extra > 0) {
+        texts.push(
+          `${extra} more file${extra === 1 ? " was" : "s were"} not read: one request may ask for at most ${import_prompts.MAX_FILES_PER_REQUEST} files.`
+        );
+      }
+      const sent = sections.flatMap((section) => section.sent ?? []);
+      const refused = sections.flatMap((section) => section.refused ?? []);
+      const withheld = refused.length ? `; not sending ${refused.join(", ")}` : "";
+      return {
+        text: `### Files you asked for
+
+${texts.join("\n\n")}`,
+        summary: `sending ${sent.join(", ") || "no files"}${withheld}`
+      };
+    }
+    var import_prompts2 = require_dist10();
+    var NONE = { kind: "none" };
+    function invalid(error) {
+      return { kind: "invalid", error };
+    }
+    function isObject(value) {
+      return typeof value === "object" && value !== null && !Array.isArray(value);
+    }
+    function isLineNumber(value) {
+      return typeof value === "number" && Number.isInteger(value) && value >= 1;
+    }
+    function parseFile(entry) {
+      const file = typeof entry === "string" ? { path: entry } : entry;
+      if (!isObject(file) || typeof file.path !== "string" || file.path.trim() === "") {
+        return 'Every entry in "files" needs a "path" that names a file.';
+      }
+      const request2 = { path: file.path };
+      for (const key of ["startLine", "endLine"]) {
+        const value = file[key];
+        if (value === void 0 || value === null) continue;
+        if (!isLineNumber(value)) return `"${key}" must be a line number: a whole number, 1 or more.`;
+        request2[key] = value;
+      }
+      if (request2.endLine !== void 0 && request2.endLine < (request2.startLine ?? 1)) {
+        return 'The line range is backwards: "endLine" is before "startLine".';
+      }
+      return request2;
+    }
+    function parseReadFile(request2) {
+      if (!Array.isArray(request2.files) || request2.files.length === 0) {
+        return invalid('"files" must be a list with at least one entry, each with a "path".');
+      }
+      const files = [];
+      for (const entry of request2.files) {
+        const file = parseFile(entry);
+        if (typeof file === "string") return invalid(file);
+        files.push(file);
+      }
+      return { kind: "read_file", files };
+    }
+    function parseSearch({ text, path: path22 }) {
+      if (typeof text !== "string" || text.trim() === "" || /[\r\n]/.test(text) || text.length > import_prompts2.MAX_SEARCH_TEXT_CHARS) {
+        return invalid(`"text" must be the text to find: one line of at most ${import_prompts2.MAX_SEARCH_TEXT_CHARS} characters.`);
+      }
+      if (path22 === void 0 || path22 === null || typeof path22 === "string" && path22.trim() === "") {
+        return { kind: "search", text };
+      }
+      if (typeof path22 !== "string") return invalid('"path" must name one folder or file, or be left out.');
+      return { kind: "search", text, path: path22 };
+    }
+    function parseToolRequest(reply) {
+      const cleaned = reply.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+      const start = cleaned.indexOf("{");
+      if (start === -1) return NONE;
+      const looksLikeRequest = /^\{\s*"tool"\s*:/.test(cleaned.slice(start));
+      let parsed;
+      try {
+        parsed = JSON.parse(cleaned.slice(start, cleaned.lastIndexOf("}") + 1));
+      } catch {
+        return looksLikeRequest ? invalid("The request is not valid JSON. Reply with exactly one complete JSON object.") : NONE;
+      }
+      if (!isObject(parsed) || !("tool" in parsed)) return NONE;
+      if (Array.isArray(parsed.patches) && parsed.patches.length > 0) return NONE;
+      switch (parsed.tool) {
+        case "read_file":
+          return parseReadFile(parsed);
+        case "search":
+          return parseSearch(parsed);
+        default:
+          return invalid(`There is no tool called ${JSON.stringify(parsed.tool)}. The tools are "read_file" and "search".`);
+      }
+    }
+    var import_fs22 = __toESM2(require("fs"));
+    var import_path2 = __toESM2(require("path"));
+    var import_prompts3 = require_dist10();
+    var MAX_SEARCHED_FILES = 5e3;
+    var MAX_SEARCHED_BYTES = 1024 * 1024;
+    var MAX_LINE_CHARS = 200;
+    var GENERATED_FOLDERS = /* @__PURE__ */ new Set([".next", ".turbo", "coverage"]);
+    var joinRel = (folder, name) => folder === "" ? name : `${folder}/${name}`;
+    function allowed(rules, relPaths) {
+      return relPaths.every((rel) => rules.readBlockedBy(rel) === void 0);
+    }
+    function* filesBelow(folder, rules) {
+      let entries;
+      try {
+        entries = import_fs22.default.readdirSync(folder.absolutePath, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+      const child = (name) => ({
+        absolutePath: import_path2.default.join(folder.absolutePath, name),
+        relPaths: [joinRel(folder.relPaths[0], name), joinRel(folder.relPaths[1], name)]
+      });
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        const file = child(entry.name);
+        if (allowed(rules, file.relPaths)) yield file;
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory() || GENERATED_FOLDERS.has(entry.name)) continue;
+        const subfolder = child(entry.name);
+        if (allowed(rules, subfolder.relPaths)) yield* filesBelow(subfolder, rules);
+      }
+    }
+    function target(cwd, requested, rules) {
+      const root = import_path2.default.resolve(cwd);
+      if (requested === void 0 || import_path2.default.resolve(root, requested) === root) {
+        return { ok: true, files: filesBelow({ absolutePath: root, relPaths: ["", ""] }, rules), where: "" };
+      }
+      const found = locate(cwd, requested, rules);
+      if (!found.ok) return found;
+      try {
+        const stats = import_fs22.default.statSync(found.absolutePath);
+        const realPath = import_fs22.default.realpathSync.native(found.absolutePath);
+        const real = import_path2.default.relative(import_fs22.default.realpathSync.native(root), realPath).split(import_path2.default.sep).join("/");
+        const start = { absolutePath: realPath, relPaths: [real, found.relPath] };
+        const where = found.relPath;
+        if (stats.isDirectory()) return { ok: true, files: filesBelow(start, rules), where };
+        if (stats.isFile()) return { ok: true, files: [start], where };
+        return { ok: false, reason: "that is not a file or a folder." };
+      } catch {
+        return { ok: false, reason: "there is no such file or folder." };
+      }
+    }
+    function excerpt(line, matchAt) {
+      if (line.length <= MAX_LINE_CHARS) return line;
+      const from = Math.max(0, matchAt - MAX_LINE_CHARS / 2);
+      const to = from + MAX_LINE_CHARS;
+      return `${from > 0 ? "..." : ""}${line.slice(from, to)}${to < line.length ? "..." : ""}`;
+    }
+    var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+    function searchProject(cwd, request2, rules) {
+      const quoted = oneLine(JSON.stringify(request2.text));
+      const found = target(cwd, request2.path, rules);
+      if (!found.ok) {
+        return {
+          text: `### Search results for ${quoted}
+Not searched: ${oneLine(found.reason)}`,
+          summary: `searched for ${quoted}: not searched (${oneLine(request2.path ?? "")} cannot be searched)`
+        };
+      }
+      const needle = request2.text.toLowerCase();
+      const matches = [];
+      const notes = /* @__PURE__ */ new Set();
+      let searched = 0;
+      let matchedFiles = 0;
+      let large = 0;
+      search: for (const file of found.files) {
+        if (searched >= MAX_SEARCHED_FILES) {
+          notes.add(`The search stopped after ${MAX_SEARCHED_FILES} files. Give a "path" to search the rest.`);
+          break;
+        }
+        searched++;
+        let content;
+        try {
+          if (import_fs22.default.statSync(file.absolutePath).size > MAX_SEARCHED_BYTES) {
+            large++;
+            continue;
+          }
+          const bytes = import_fs22.default.readFileSync(file.absolutePath);
+          if (bytes.includes(0)) continue;
+          content = bytes.toString("utf-8");
+        } catch {
+          continue;
+        }
+        let inThisFile = 0;
+        for (const [index, line] of content.split(/\r?\n/).entries()) {
+          const at = line.toLowerCase().indexOf(needle);
+          if (at === -1) continue;
+          if (inThisFile === import_prompts3.MAX_SEARCH_MATCHES_PER_FILE) {
+            notes.add(`Only the first ${import_prompts3.MAX_SEARCH_MATCHES_PER_FILE} matching lines of a file are shown. Read the file to see the rest.`);
+            break;
+          }
+          if (matches.length === import_prompts3.MAX_SEARCH_MATCHES) {
+            notes.add(`Only the first ${import_prompts3.MAX_SEARCH_MATCHES} matching lines are shown. Search a narrower "path" or a longer text.`);
+            break search;
+          }
+          if (inThisFile === 0) matchedFiles++;
+          inThisFile++;
+          matches.push(`${oneLine(file.relPaths[1])}:${index + 1}: ${excerpt(line, at)}`);
+        }
+      }
+      if (large > 0) notes.add(`${plural(large, "large file")} ${large === 1 ? "was" : "were"} not searched.`);
+      const heading = `### Search results for ${quoted}${found.where ? ` in ${oneLine(found.where)}` : ""}`;
+      const body = matches.length ? fenced(matches.join("\n")) : "No lines containing that text were found in the files you may see.";
+      const footer = [...notes].map((note) => `
+[${note}]`).join("");
+      const sending = matches.length ? `sending ${plural(matches.length, "matching line")} from ${plural(matchedFiles, "file")}` : "0 matching lines";
+      return { text: `${heading}
+${body}${footer}`, summary: `searched for ${quoted}: ${sending}` };
+    }
+    function answerToolRequest(reply, cwd, rules = (0, import_shared2.createProtectedPathRules)()) {
+      const request2 = parseToolRequest(reply);
+      switch (request2.kind) {
+        case "none":
+          return null;
+        case "invalid":
+          return {
+            text: `### Your request could not be used
+${request2.error}
+
+Reply with the fix, or with a request like one of these:
+${import_prompts4.FILE_REQUEST_EXAMPLE}
+${import_prompts4.SEARCH_REQUEST_EXAMPLE}`,
+            summary: `a request that could not be used: ${oneLine(request2.error)}`
+          };
+        case "read_file":
+          return readRequestedFiles(cwd, request2.files, rules);
+        case "search":
+          return searchProject(cwd, request2, rules);
+      }
+    }
+    function remainingNote(left) {
+      if (left === 0) return "That was your last request in this attempt. Reply with the fix now.";
+      return `You may make ${left} more request${left === 1 ? "" : "s"} in this attempt, or reply with the fix now.`;
+    }
+    async function runToolConversation(options) {
+      const { cwd, rules, maxRequests, ask, onRequest } = options;
+      let prompt = options.prompt;
+      let reply = await ask(prompt);
+      for (let used = 1; reply !== null && used <= maxRequests; used++) {
+        const answer = answerToolRequest(reply, cwd, rules);
+        if (answer === null) break;
+        onRequest?.(answer.summary, used);
+        prompt += `
+
+${answer.text}
+
+${remainingNote(maxRequests - used)}`;
+        reply = await ask(prompt);
+      }
+      const limitReached = maxRequests > 0 && reply !== null && parseToolRequest(reply).kind !== "none";
+      return { reply, limitReached };
+    }
+    var import_shared32 = require_dist();
     var provider = new import_ai_provider.OpenRouterProvider();
     function protectionFor(cwd) {
-      return (0, import_shared2.createProtectedPathRules)((0, import_config.getProtectionSettings)(cwd));
+      return (0, import_shared32.createProtectedPathRules)((0, import_config.getProtectionSettings)(cwd));
     }
-    function previewAnalysisPrompt(cwd, logs) {
-      return (0, import_prompts.buildAnalysisPrompt)(logs, cwd, { rules: protectionFor(cwd) });
+    function previewAnalysisPrompt(cwd, logs, options = {}) {
+      return (0, import_prompts5.buildAnalysisPrompt)(logs, cwd, { rules: protectionFor(cwd), toolRequests: options.toolRequests });
     }
-    async function analyzeNode(state) {
-      const prompt = previewAnalysisPrompt(state.cwd, state.logs);
-      const used = state.promptTokens + state.completionTokens;
-      const budget = (0, import_shared2.checkBudget)(state.maxTokens, used, prompt);
-      if (!budget.allowed) {
-        console.log(`
-[BugZero] ${budget.reason} Stopping before attempt ${state.attempts + 1}.`);
-        return { budgetStop: budget.reason };
-      }
-      console.log(
-        `
-[BugZero] Attempt ${state.attempts + 1}/${state.maxAttempts} \u2014 asking AI\u2026`
-      );
-      const result = await provider.invoke(prompt, { cwd: state.cwd, maxTokens: budget.maxReplyTokens });
-      const response = result.content;
-      const tokens = (0, import_shared2.countCallTokens)(state.maxTokens, prompt, result);
-      if (state.maxTokens !== void 0) {
-        const total = used + tokens.promptTokens + tokens.completionTokens;
-        const note = tokens.estimated ? " (an estimate: the model did not report its token usage)" : "";
-        console.log(`[BugZero] Token budget: ${total} of ${state.maxTokens} used${note}.`);
-        if (result.truncated) console.log("[BugZero] The AI reply was cut off by its length limit, so it may be unusable.");
-      }
-      let fixSuggestion = null;
+    function parseFix(response) {
       try {
         const cleaned = response.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
         const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          const parsed = JSON.parse(jsonMatch[0]);
-          if (Array.isArray(parsed.patches) && parsed.patches.length > 0) {
-            fixSuggestion = parsed;
-          } else {
-            console.warn('[BugZero] AI response JSON did not contain a non-empty "patches" array.');
-          }
-        } else {
+        if (!jsonMatch) {
           console.warn("[BugZero] AI response did not contain a valid JSON object.");
+          return null;
         }
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (Array.isArray(parsed.patches) && parsed.patches.length > 0) return parsed;
+        console.warn('[BugZero] AI response JSON did not contain a non-empty "patches" array.');
       } catch (e) {
         console.error("[BugZero] Failed to parse AI response:", e);
       }
-      return {
-        analysis: response,
-        fixSuggestion,
-        attempts: state.attempts + 1,
-        modelUsed: result.model,
-        promptTokens: tokens.promptTokens,
-        completionTokens: tokens.completionTokens,
-        tokensEstimated: tokens.estimated
+      return null;
+    }
+    async function analyzeNode(state) {
+      const attempt = state.attempts + 1;
+      const maxRequests = state.tools ? state.maxToolRequests : 0;
+      const spent = { promptTokens: 0, completionTokens: 0, estimated: false };
+      let sent = 0;
+      let modelUsed = "";
+      let budgetStop = null;
+      const ask = async (prompt) => {
+        const used = () => state.promptTokens + state.completionTokens + spent.promptTokens + spent.completionTokens;
+        const budget = (0, import_shared32.checkBudget)(state.maxTokens, used(), prompt);
+        if (!budget.allowed) {
+          budgetStop = budget.reason;
+          console.log(`
+[BugZero] ${budget.reason} Stopping ${sent === 0 ? "before" : "during"} attempt ${attempt}.`);
+          return null;
+        }
+        if (sent === 0) console.log(`
+[BugZero] Attempt ${attempt}/${state.maxAttempts} \u2014 asking AI\u2026`);
+        const result = await provider.invoke(prompt, { cwd: state.cwd, maxTokens: budget.maxReplyTokens });
+        sent++;
+        modelUsed = result.model;
+        const tokens = (0, import_shared32.countCallTokens)(state.maxTokens, prompt, result);
+        spent.promptTokens += tokens.promptTokens;
+        spent.completionTokens += tokens.completionTokens;
+        spent.estimated ||= tokens.estimated;
+        if (state.maxTokens !== void 0) {
+          const note = tokens.estimated ? " (an estimate: the model did not report its token usage)" : "";
+          console.log(`[BugZero] Token budget: ${used()} of ${state.maxTokens} used${note}.`);
+          if (result.truncated) console.log("[BugZero] The AI reply was cut off by its length limit, so it may be unusable.");
+        }
+        return result.content;
       };
+      const { reply, limitReached } = await runToolConversation({
+        prompt: previewAnalysisPrompt(state.cwd, state.logs, { toolRequests: maxRequests }),
+        cwd: state.cwd,
+        rules: protectionFor(state.cwd),
+        maxRequests,
+        ask,
+        onRequest: (summary, used) => console.log(`[BugZero] The AI asked to look further (request ${used} of ${maxRequests}): ${summary}`)
+      });
+      if (sent === 0) return { budgetStop };
+      const cost = {
+        attempts: attempt,
+        modelUsed,
+        promptTokens: spent.promptTokens,
+        completionTokens: spent.completionTokens,
+        tokensEstimated: spent.estimated
+      };
+      if (reply === null) return { ...cost, budgetStop };
+      if (limitReached) {
+        console.warn("[BugZero] The AI asked to look further again after its last request, so this attempt has no fix.");
+      }
+      return { ...cost, analysis: reply, fixSuggestion: limitReached ? null : parseFix(reply) };
     }
     function patchFailure(state, error) {
       console.error(`[BugZero] Patch failed: ${error}`);
@@ -112753,6 +113160,7 @@ var require_dist14 = __commonJS({
     var index_exports = {};
     __export2(index_exports, {
       DEFAULT_MAX_ATTEMPTS: () => DEFAULT_MAX_ATTEMPTS,
+      DEFAULT_MAX_TOOL_REQUESTS: () => DEFAULT_MAX_TOOL_REQUESTS,
       DEFAULT_PATIENCE: () => DEFAULT_PATIENCE,
       REPORT_FILENAME: () => REPORT_FILENAME,
       detectFramework: () => detectFramework,
@@ -112762,8 +113170,10 @@ var require_dist14 = __commonJS({
       resolveFocusTests: () => resolveFocusTests,
       resolveMaxAttempts: () => resolveMaxAttempts,
       resolveMaxTokens: () => resolveMaxTokens,
+      resolveMaxToolRequests: () => resolveMaxToolRequests,
       resolvePatience: () => resolvePatience,
-      resolveTimeoutMs: () => resolveTimeoutMs
+      resolveTimeoutMs: () => resolveTimeoutMs,
+      resolveTools: () => resolveTools
     });
     module2.exports = __toCommonJS2(index_exports);
     var import_fs2 = __toESM2(require("fs"));
@@ -112953,6 +113363,25 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       }
       return value;
     }
+    function resolveTools(flag, configured) {
+      if (flag !== void 0) return flag;
+      if (configured === void 0) return false;
+      if (typeof configured !== "boolean") {
+        throw new Error(`tools in .bugzerorc must be true or false (received ${JSON.stringify(configured)}).`);
+      }
+      return configured;
+    }
+    var DEFAULT_MAX_TOOL_REQUESTS = 3;
+    var HIGHEST_MAX_TOOL_REQUESTS = 20;
+    function resolveMaxToolRequests(flag, configured) {
+      const source = flag !== void 0 ? "--max-tool-requests" : "maxToolRequests in .bugzerorc";
+      const value = flag !== void 0 ? flag : configured;
+      if (value === void 0) return DEFAULT_MAX_TOOL_REQUESTS;
+      if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > HIGHEST_MAX_TOOL_REQUESTS) {
+        throw new Error(`${source} must be a whole number from 1 to ${HIGHEST_MAX_TOOL_REQUESTS} (received ${JSON.stringify(value) ?? String(value)}).`);
+      }
+      return value;
+    }
     var import_fs22 = __toESM2(require("fs"));
     var import_path22 = __toESM2(require("path"));
     function assertNodeProject(cwd) {
@@ -113005,6 +113434,17 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       const patience = resolvePatience(options.patience, config.patience);
       const focusTests = resolveFocusTests(options.focusTests, config.focusTests);
       const maxTokens = resolveMaxTokens(options.maxTokens, config.maxTokens);
+      const tools = resolveTools(options.tools, config.tools);
+      const maxToolRequests = resolveMaxToolRequests(options.maxToolRequests, config.maxToolRequests);
+      const announceTools = () => {
+        if (tools) {
+          console.log(
+            `[BugZero] Tools on: the AI model may ask to read and search project files, up to ${maxToolRequests} request${maxToolRequests === 1 ? "" : "s"} per attempt.`
+          );
+        } else if (options.maxToolRequests !== void 0) {
+          console.log("[BugZero] --max-tool-requests has no effect because tools are off (turn them on with --tools).");
+        }
+      };
       console.log(`[BugZero] Running validation pipeline in: ${cwd}`);
       const pipelineResult = await (0, import_analyzers.runValidationPipeline)(cwd, { timeoutMs });
       if (pipelineResult.success) {
@@ -113026,11 +113466,12 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       console.log(`[BugZero] Detected ${errors.length} error(s) (type: ${errors[0]?.type ?? "unknown"})`);
       if (options.printPrompt) {
         console.log("[BugZero] --print-prompt: showing the first prompt without sending it.");
+        announceTools();
         return {
           success: false,
           attempts: 0,
           finalOutput: pipelineResult.output,
-          promptPreview: (0, import_agents.previewAnalysisPrompt)(cwd, pipelineResult.output)
+          promptPreview: (0, import_agents.previewAnalysisPrompt)(cwd, pipelineResult.output, { toolRequests: tools ? maxToolRequests : 0 })
         };
       }
       if (options.dryRun) {
@@ -113052,6 +113493,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
           ...tokenBudgetUse(maxTokens, spend2)
         };
       }
+      announceTools();
       const finalState = await (0, import_agents.runRepairWorkflow)({
         cwd,
         logs: pipelineResult.output,
@@ -113061,6 +113503,8 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         patience,
         focusTests,
         maxTokens,
+        tools,
+        maxToolRequests,
         initialStep: pipelineResult.step
       });
       const result = {

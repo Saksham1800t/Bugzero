@@ -547,6 +547,129 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
     }
   });
 
+  describe("letting the model look further", () => {
+    const readB = '{"tool": "read_file", "files": ["b.txt", ".env"]}';
+    const searchState = '{"tool": "search", "text": "state:"}';
+    const both = JSON.stringify({
+      rootCause: "both broken",
+      explanation: "Fixed both",
+      patches: [
+        { filePath: "a.txt", search: "broken", replace: "FIXED" },
+        { filePath: "b.txt", search: "broken", replace: "FIXED" },
+      ],
+    });
+    const run = (extra: Partial<Parameters<typeof runRepairWorkflow>[0]> = {}) =>
+      runRepairWorkflow({
+        cwd: projectDir,
+        logs: "error: the build is broken",
+        maxAttempts: 2,
+        tools: true,
+        maxToolRequests: 3,
+        ...extra,
+      });
+    const logged = () => vi.mocked(console.log).mock.calls.flat().join("\n");
+
+    beforeEach(() => {
+      fs.writeFileSync(path.join(projectDir, ".env"), "TOKEN=TOP-SECRET-VALUE\n");
+    });
+
+    it("answers a search and a file request, then applies the fix, all in one attempt", async () => {
+      scriptedReplies.push(searchState, readB, both);
+
+      const state = await run();
+
+      expect(state.success).toBe(true);
+      expect(state.attempts).toBe(1);
+      expect(receivedPrompts).toHaveLength(3);
+      expect(receivedPrompts[0]).toContain("up to 3 requests");
+      expect(receivedPrompts[1]).toContain("b.txt:1: state: broken");
+      expect(receivedPrompts[2]).toContain("--- File: b.txt (lines 1-1 of 1) ---");
+      expect(state.promptTokens).toBe(3);
+      expect(state.completionTokens).toBe(3);
+    });
+
+    it("never sends a secret, and tells the person what is sent", async () => {
+      scriptedReplies.push(readB, '{"tool": "search", "text": "TOKEN"}', both);
+
+      await run();
+
+      expect(receivedPrompts.join("\n")).not.toContain("TOP-SECRET-VALUE");
+      expect(logged()).toContain("request 1 of 3");
+      expect(logged()).toContain("sending b.txt (lines 1-1 of 1); not sending .env");
+      expect(logged()).toContain("request 2 of 3");
+    });
+
+    it("keeps the project's protect list away from the model", async () => {
+      fs.writeFileSync(path.join(projectDir, ".bugzerorc"), JSON.stringify({ protect: ["private.txt"] }));
+      fs.writeFileSync(path.join(projectDir, "private.txt"), "PRIVATE-VALUE\n");
+      scriptedReplies.push(
+        '{"tool": "read_file", "files": ["private.txt"]}',
+        '{"tool": "search", "text": "PRIVATE"}',
+        both
+      );
+
+      await run();
+
+      expect(receivedPrompts.join("\n")).not.toContain("PRIVATE-VALUE");
+    });
+
+    it("stops answering at the limit, and the attempt ends without a fix", async () => {
+      scriptedReplies.push(readB, readB, readB, both);
+
+      const state = await run({ maxToolRequests: 2 });
+
+      expect(state.success).toBe(true);
+      expect(state.attempts).toBe(2);
+      expect(receivedPrompts).toHaveLength(4);
+      expect(receivedPrompts[2]).toContain("That was your last request");
+      expect(vi.mocked(console.warn).mock.calls.flat().join(" ")).toContain("after its last request");
+    });
+
+    it("starts each attempt afresh, so it never works from the contents of a file before it was changed", async () => {
+      scriptedReplies.push(readB, reply("a.txt", "a"), reply("b.txt", "b"));
+
+      const state = await run();
+
+      expect(state.success).toBe(true);
+      expect(receivedPrompts).toHaveLength(3);
+      expect(receivedPrompts[2]).not.toContain("Files you asked for");
+      expect(receivedPrompts[2]).toContain("up to 3 requests");
+    });
+
+    it("counts every request against the token budget, and stops in the middle of an attempt", async () => {
+      modelReports.extra = { usage: { prompt_tokens: 9000, completion_tokens: 800 } };
+      scriptedReplies.push(readB, both);
+
+      const state = await run({ maxTokens: 10_000 });
+
+      expect(state.success).toBe(false);
+      expect(receivedPrompts).toHaveLength(1);
+      expect(state.attempts).toBe(1);
+      expect(state.promptTokens).toBe(9000);
+      expect(state.completionTokens).toBe(800);
+      expect(state.budgetStop).toContain("9800 already used");
+      expect(logged()).toContain("during attempt 1");
+      expect(fs.readFileSync(path.join(projectDir, "a.txt"), "utf8")).toBe("state: broken\n");
+    });
+
+    it.each([undefined, false])("is off when tools is %s: nothing is offered and no request is answered", async (tools) => {
+      scriptedReplies.push(readB, both);
+
+      const state = await run({ tools });
+
+      expect(state.success).toBe(true);
+      expect(state.attempts).toBe(2);
+      expect(receivedPrompts).toHaveLength(2);
+      expect(receivedPrompts[0]).not.toContain('"tool"');
+      expect(receivedPrompts[1]).not.toContain("Files you asked for");
+    });
+
+    it("shows the tool instructions in the prompt preview only when requests are allowed", () => {
+      expect(previewAnalysisPrompt(projectDir, "error", { toolRequests: 3 })).toContain('"tool": "search"');
+      expect(previewAnalysisPrompt(projectDir, "error")).not.toContain('"tool"');
+    });
+  });
+
   describe("asking for approval before writing", () => {
     type Decision = { approved: true } | { approved: false; note?: string };
     const approver = (...decisions: Decision[]) => {

@@ -71,14 +71,22 @@ describe("default rules", () => {
     expect(rules.secretBlockedBy(".nvmrc")).toBeUndefined();
   });
 
-  it.each([".env", "certs/server.pem", ".npmrc", ".git/config", "node_modules/x/index.js", "a.ts.opspilot.bak", "a.ts.opspilot.bak.sha"])(
-    "does not let the model ask to read %s",
-    (file) => {
-      expect(rules.readBlockedBy(file)).toBeDefined();
-    }
-  );
+  it.each([
+    ".env",
+    "certs/server.pem",
+    ".npmrc",
+    ".git/config",
+    "node_modules/x/index.js",
+    "a.ts.opspilot.bak",
+    "a.ts.opspilot.bak.sha",
+    "dist/index.js",
+    "packages/lib/dist/index.d.ts",
+    "build/output.js",
+  ])("does not let the model ask to read %s", (file) => {
+    expect(rules.readBlockedBy(file)).toBeDefined();
+  });
 
-  it.each(["src/index.ts", "package.json", "pnpm-lock.yaml", ".github/workflows/ci.yml", "dist/index.js"])(
+  it.each(["src/index.ts", "package.json", "pnpm-lock.yaml", ".github/workflows/ci.yml", "src/distance.ts", "builder.js"])(
     "lets the model ask to read %s",
     (file) => {
       expect(rules.readBlockedBy(file)).toBeUndefined();
@@ -137,13 +145,26 @@ describe("project settings", () => {
     expect(rules.editBlockedBy("pnpm-lock.yaml")).toBeDefined();
   });
 
-  it("allow lifts a default for read requests too, and protect does not add to them", () => {
-    const rules = createProtectedPathRules({ protect: ["config/prod.json"], allow: [".npmrc", "node_modules/"] });
+  it("allow lifts a default for read requests too", () => {
+    const rules = createProtectedPathRules({ allow: [".npmrc", "node_modules/", "dist/"] });
 
     expect(rules.readBlockedBy(".npmrc")).toBeUndefined();
     expect(rules.readBlockedBy("node_modules/x/index.js")).toBeUndefined();
-    expect(rules.readBlockedBy("config/prod.json")).toBeUndefined();
+    expect(rules.readBlockedBy("dist/index.js")).toBeUndefined();
     expect(rules.readBlockedBy(".env")).toBeDefined();
+  });
+
+  it("protect also stops the model asking to read a file, even one that allow lists", () => {
+    const rules = createProtectedPathRules({
+      protect: ["config/prod.env.json", "private/", ".env.example"],
+      allow: [".env.example"],
+    });
+
+    expect(rules.readBlockedBy("config/prod.env.json")).toBe("config/prod.env.json");
+    expect(rules.readBlockedBy("private")).toBe("private/");
+    expect(rules.readBlockedBy("private/notes.txt")).toBe("private/");
+    expect(rules.readBlockedBy(".env.example")).toBe(".env.example");
+    expect(rules.readBlockedBy("config/dev.json")).toBeUndefined();
   });
 
   it("a protect pattern still wins over an allow pattern", () => {

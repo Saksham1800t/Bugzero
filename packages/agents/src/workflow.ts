@@ -12,6 +12,7 @@ import {
   type PipelineResult,
 } from "@opspilot/analyzers";
 import { describeSnapshot, recordAttempt, snapshotOf, startTracking, type PipelineStep } from "./progress";
+import { runToolConversation } from "./tools/conversation";
 import {
   checkBudget,
   countCallTokens,
@@ -30,66 +31,97 @@ function protectionFor(cwd: string) {
 /**
  * The exact prompt the first attempt sends to the AI model for these error logs. The repair loop builds its
  * prompt with this same function, so what you preview is what is sent. Calls no model and changes nothing.
+ * `toolRequests` is how many requests to read and search the project the model is offered (none by default).
  */
-export function previewAnalysisPrompt(cwd: string, logs: string): string {
-  return buildAnalysisPrompt(logs, cwd, { rules: protectionFor(cwd) });
+export function previewAnalysisPrompt(cwd: string, logs: string, options: { toolRequests?: number } = {}): string {
+  return buildAnalysisPrompt(logs, cwd, { rules: protectionFor(cwd), toolRequests: options.toolRequests });
 }
 
-// ── Node: call the AI and parse its JSON response ──────────────────────────
-async function analyzeNode(state: typeof GraphState.State) {
-  const prompt = previewAnalysisPrompt(state.cwd, state.logs);
-  const used = state.promptTokens + state.completionTokens;
-  const budget = checkBudget(state.maxTokens, used, prompt);
-  if (!budget.allowed) {
-    console.log(`\n[BugZero] ${budget.reason} Stopping before attempt ${state.attempts + 1}.`);
-    return { budgetStop: budget.reason };
-  }
-
-  console.log(
-    `\n[BugZero] Attempt ${state.attempts + 1}/${state.maxAttempts} — asking AI…`
-  );
-
-  const result = await provider.invoke(prompt, { cwd: state.cwd, maxTokens: budget.maxReplyTokens });
-  const response = result.content;
-
-  const tokens = countCallTokens(state.maxTokens, prompt, result);
-  if (state.maxTokens !== undefined) {
-    const total = used + tokens.promptTokens + tokens.completionTokens;
-    const note = tokens.estimated ? " (an estimate: the model did not report its token usage)" : "";
-    console.log(`[BugZero] Token budget: ${total} of ${state.maxTokens} used${note}.`);
-    if (result.truncated) console.log("[BugZero] The AI reply was cut off by its length limit, so it may be unusable.");
-  }
-
-  let fixSuggestion: AIFixSuggestion | null = null;
+/** The fix in a model's reply, or null (with a warning) when the reply does not hold a usable one. */
+function parseFix(response: string): AIFixSuggestion | null {
   try {
     const cleaned = response
       .replace(/```json\n?/g, "")
       .replace(/```\n?/g, "")
       .trim();
     const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[0]) as AIFixSuggestion;
-      if (Array.isArray(parsed.patches) && parsed.patches.length > 0) {
-        fixSuggestion = parsed;
-      } else {
-        console.warn("[BugZero] AI response JSON did not contain a non-empty \"patches\" array.");
-      }
-    } else {
+    if (!jsonMatch) {
       console.warn("[BugZero] AI response did not contain a valid JSON object.");
+      return null;
     }
+    const parsed = JSON.parse(jsonMatch[0]) as AIFixSuggestion;
+    if (Array.isArray(parsed.patches) && parsed.patches.length > 0) return parsed;
+    console.warn("[BugZero] AI response JSON did not contain a non-empty \"patches\" array.");
   } catch (e) {
     console.error("[BugZero] Failed to parse AI response:", e);
   }
+  return null;
+}
 
-  return {
-    analysis: response,
-    fixSuggestion,
-    attempts: state.attempts + 1,
-    modelUsed: result.model,
-    promptTokens: tokens.promptTokens,
-    completionTokens: tokens.completionTokens,
-    tokensEstimated: tokens.estimated,
+// ── Node: ask the AI for a fix, serving its tool requests, and parse the fix ──
+async function analyzeNode(state: typeof GraphState.State) {
+  const attempt = state.attempts + 1;
+  const maxRequests = state.tools ? state.maxToolRequests : 0;
+  // What the requests of this attempt have cost so far; an attempt can take several.
+  const spent = { promptTokens: 0, completionTokens: 0, estimated: false };
+  let sent = 0;
+  let modelUsed = "";
+  let budgetStop: string | null = null;
+
+  /** One request to the model, if the token budget leaves room for it. */
+  const ask = async (prompt: string): Promise<string | null> => {
+    const used = () => state.promptTokens + state.completionTokens + spent.promptTokens + spent.completionTokens;
+    const budget = checkBudget(state.maxTokens, used(), prompt);
+    if (!budget.allowed) {
+      budgetStop = budget.reason;
+      console.log(`\n[BugZero] ${budget.reason} Stopping ${sent === 0 ? "before" : "during"} attempt ${attempt}.`);
+      return null;
+    }
+
+    if (sent === 0) console.log(`\n[BugZero] Attempt ${attempt}/${state.maxAttempts} — asking AI…`);
+    const result = await provider.invoke(prompt, { cwd: state.cwd, maxTokens: budget.maxReplyTokens });
+    sent++;
+    modelUsed = result.model;
+
+    const tokens = countCallTokens(state.maxTokens, prompt, result);
+    spent.promptTokens += tokens.promptTokens;
+    spent.completionTokens += tokens.completionTokens;
+    spent.estimated ||= tokens.estimated;
+    if (state.maxTokens !== undefined) {
+      const note = tokens.estimated ? " (an estimate: the model did not report its token usage)" : "";
+      console.log(`[BugZero] Token budget: ${used()} of ${state.maxTokens} used${note}.`);
+      if (result.truncated) console.log("[BugZero] The AI reply was cut off by its length limit, so it may be unusable.");
+    }
+    return result.content;
   };
+
+  const { reply, limitReached } = await runToolConversation({
+    prompt: previewAnalysisPrompt(state.cwd, state.logs, { toolRequests: maxRequests }),
+    cwd: state.cwd,
+    rules: protectionFor(state.cwd),
+    maxRequests,
+    ask,
+    onRequest: (summary, used) =>
+      console.log(`[BugZero] The AI asked to look further (request ${used} of ${maxRequests}): ${summary}`),
+  });
+
+  // Nothing was sent, so this was not an attempt.
+  if (sent === 0) return { budgetStop };
+
+  const cost = {
+    attempts: attempt,
+    modelUsed,
+    promptTokens: spent.promptTokens,
+    completionTokens: spent.completionTokens,
+    tokensEstimated: spent.estimated,
+  };
+  // The budget ran out between a tool request and the request that would have answered it.
+  if (reply === null) return { ...cost, budgetStop };
+
+  if (limitReached) {
+    console.warn("[BugZero] The AI asked to look further again after its last request, so this attempt has no fix.");
+  }
+  return { ...cost, analysis: reply, fixSuggestion: limitReached ? null : parseFix(reply) };
 }
 
 /** The state update for a fix that could not be applied: tell the model why, and skip verifying this attempt. */
@@ -275,6 +307,13 @@ export interface RepairInput {
   focusTests?: boolean;
   /** The most AI tokens the attempts may use between them (default: no limit) */
   maxTokens?: number;
+  /**
+   * Let the model ask to read and search the project before it proposes a fix. Defaults to false. What it
+   * asks for is sent to it, except secrets, protected files, .git, node_modules and build output.
+   */
+  tools?: boolean;
+  /** With `tools`, the most such requests in each attempt (default 3) */
+  maxToolRequests?: number;
   /** Which step the starting failure came from; lets the very first attempt be compared with it */
   initialStep?: PipelineStep;
 }

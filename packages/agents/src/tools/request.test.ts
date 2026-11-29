@@ -1,4 +1,4 @@
-import { FILE_REQUEST_EXAMPLE } from "@opspilot/prompts";
+import { FILE_REQUEST_EXAMPLE, SEARCH_REQUEST_EXAMPLE } from "@opspilot/prompts";
 import { describe, expect, it } from "vitest";
 import { parseToolRequest } from "./request";
 
@@ -21,8 +21,37 @@ describe("parseToolRequest", () => {
     });
   });
 
-  it("understands the example that the prompt shows the model", () => {
+  it("understands the examples that the prompt shows the model", () => {
     expect(parseToolRequest(FILE_REQUEST_EXAMPLE).kind).toBe("read_file");
+    expect(parseToolRequest(SEARCH_REQUEST_EXAMPLE).kind).toBe("search");
+  });
+
+  it("reads a search, with or without a path", () => {
+    expect(parseToolRequest('{"tool": "search", "text": "interface User"}')).toEqual({
+      kind: "search",
+      text: "interface User",
+    });
+    expect(parseToolRequest('{"tool": "search", "text": "x(", "path": "src"}')).toEqual({
+      kind: "search",
+      text: "x(",
+      path: "src",
+    });
+  });
+
+  it.each(["null", '""', '"  "'])("treats a search path of %s as the whole project", (value) => {
+    expect(parseToolRequest(`{"tool": "search", "text": "x", "path": ${value}}`)).toEqual({ kind: "search", text: "x" });
+  });
+
+  it.each([
+    ["no text", '{"tool": "search"}'],
+    ["empty text", '{"tool": "search", "text": ""}'],
+    ["blank text", '{"tool": "search", "text": "   "}'],
+    ["text that is not a string", '{"tool": "search", "text": 5}'],
+    ["text over several lines", '{"tool": "search", "text": "a\\nb"}'],
+    ["very long text", JSON.stringify({ tool: "search", text: "x".repeat(201) })],
+    ["a path that is not a string", '{"tool": "search", "text": "x", "path": ["src"]}'],
+  ])("reports a search with %s", (_name, reply) => {
+    expect(errorFor(reply)).toMatch(/"text"|"path"/);
   });
 
   it("accepts a plain list of paths", () => {
@@ -63,6 +92,7 @@ describe("parseToolRequest", () => {
 
     expect(error).toContain("run_command");
     expect(error).toContain("read_file");
+    expect(error).toContain("search");
   });
 
   it.each([

@@ -33,7 +33,7 @@ function write(relPath: string, content: string | Buffer, root = project): strin
 const linesOf = (count: number, width = 100) =>
   Array.from({ length: count }, (_, i) => `${`line ${i + 1} `.padEnd(width - 1, ".")}\n`).join("");
 
-const read = (...files: Parameters<typeof readRequestedFiles>[1]) => readRequestedFiles(project, files, rules);
+const read = (...files: Parameters<typeof readRequestedFiles>[1]) => readRequestedFiles(project, files, rules).text;
 
 describe("reading a file", () => {
   it("returns the content exactly, with its path and line count", () => {
@@ -262,13 +262,53 @@ describe("files that are never shown", () => {
       createProtectedPathRules({ allow: [".env.example"] })
     );
 
-    expect(result).toContain("API_URL=example");
+    expect(result.text).toContain("API_URL=example");
+  });
+
+  it("refuses a file the project protects", () => {
+    write("config/prod.json", SECRET);
+
+    const result = readRequestedFiles(
+      project,
+      [{ path: "config/prod.json" }],
+      createProtectedPathRules({ protect: ["config/prod.json"] })
+    );
+
+    expect(result.text).not.toContain(SECRET);
+    expect(result.text).toContain("never shown");
+  });
+
+  it.each(["dist/index.js", "build/out.js"])("refuses build output: %s", (file) => {
+    write(file, SECRET);
+
+    expect(read({ path: file })).not.toContain(SECRET);
   });
 
   it("shows lockfiles and CI files, which may not be edited but hold no secrets", () => {
     write(".github/workflows/ci.yml", "name: CI\n");
 
     expect(read({ path: ".github/workflows/ci.yml" })).toContain("name: CI");
+  });
+});
+
+describe("the summary for the person running BugZero", () => {
+  it("names what is sent, with the lines, and what is not", () => {
+    write("src/a.ts", "one\ntwo\n");
+    write(".env", SECRET);
+
+    const { summary } = readRequestedFiles(project, [{ path: "src/a.ts" }, { path: ".env" }, { path: "no.ts" }], rules);
+
+    expect(summary).toBe("sending src/a.ts (lines 1-2 of 2); not sending .env, no.ts");
+  });
+
+  it("says when nothing is sent", () => {
+    expect(readRequestedFiles(project, [{ path: "no.ts" }], rules).summary).toBe("sending no files; not sending no.ts");
+  });
+
+  it("never lets a path write control characters to the terminal", () => {
+    const { summary } = readRequestedFiles(project, [{ path: "a\u001b[2J\rb" }], rules);
+
+    expect(summary).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
   });
 });
 

@@ -7,7 +7,7 @@ import {
 import fs from "fs";
 import path from "path";
 import { pathToFileURL } from "url";
-import { fileRequestInstructions } from "./file-requests";
+import { toolInstructions } from "./tool-instructions";
 
 // Keep prompts within a sane size so a huge failing test run or a giant source
 // file can't blow past the model's context window or burn tokens.
@@ -206,8 +206,11 @@ function getContextFiles(logs: string, cwd: string, rules: ProtectedPathRules): 
 export interface AnalysisPromptOptions {
   /** Which files must stay out of the prompt. Defaults to the built-in secret files (.env, key files). */
   rules?: ProtectedPathRules;
-  /** Tell the model it may ask for files before proposing a fix. Off unless given. */
-  fileRequests?: boolean;
+  /**
+   * Tell the model it may read and search the project, with up to this many requests, before proposing a fix.
+   * Off unless 1 or more.
+   */
+  toolRequests?: number;
 }
 
 export function buildAnalysisPrompt(errorOutput: string, cwd: string, options: AnalysisPromptOptions = {}): string {
@@ -227,7 +230,7 @@ export function buildAnalysisPrompt(errorOutput: string, cwd: string, options: A
   compilerLogs = truncateLogs(compilerLogs);
 
   const contextSection = getContextFiles(compilerLogs, cwd, options.rules ?? createProtectedPathRules());
-  const fileRequestSection = options.fileRequests ? `\n\n${fileRequestInstructions()}` : "";
+  const toolSection = options.toolRequests ? `\n\n${toolInstructions(options.toolRequests)}` : "";
 
   return `You are an expert software engineer specialising in fixing build, lint, and test failures.
 
@@ -262,5 +265,5 @@ Critical rules:
 - Each "search" must be an EXACT character-for-character substring of that file's current content.
 - Each "replace" must be syntactically valid code.
 - If two patches target the same file, list them in the order they should be applied, and make sure each "search" reflects the file's content *after* the previous patch in this list has been applied to it.
-- Do NOT add backticks, markdown, or any text outside the JSON object.${fileRequestSection}`;
+- Do NOT add backticks, markdown, or any text outside the JSON object.${toolSection}`;
 }

@@ -273,7 +273,7 @@ describe("rescue with printPrompt", () => {
     const result = await orchestrateAndFix({ cwd: projectDir, printPrompt: true });
 
     expect(result.promptPreview).toBe("THE EXACT PROMPT");
-    expect(mockPreviewAnalysisPrompt).toHaveBeenCalledWith(projectDir, "error TS2304: nope");
+    expect(mockPreviewAnalysisPrompt).toHaveBeenCalledWith(projectDir, "error TS2304: nope", { toolRequests: 0 });
     expect(mockInvoke).not.toHaveBeenCalled();
     expect(mockRunRepairWorkflow).not.toHaveBeenCalled();
     expect(reportExists()).toBe(false);
@@ -616,5 +616,89 @@ describe("rescue stopping early when attempts make no progress", () => {
 
     expect(result.stoppedEarly).toBeUndefined();
     expect(result.error).toBe("Max attempts (2) reached without a successful build.");
+  });
+});
+
+describe("rescue with tools", () => {
+  let projectDir: string;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-tools-option-test-"));
+    fs.writeFileSync(path.join(projectDir, "package.json"), JSON.stringify({ name: "demo" }));
+    mockRunValidationPipeline.mockResolvedValue({ success: false, step: "build", output: "error: broken" });
+    mockRunRepairWorkflow.mockResolvedValue({ success: true, attempts: 1, logs: "", promptTokens: 0, completionTokens: 0 });
+    mockInvoke.mockResolvedValue({ content: "AI REPORT", model: "m" });
+    mockPreviewAnalysisPrompt.mockReturnValue("PROMPT");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  const configure = (config: object) => fs.writeFileSync(path.join(projectDir, ".bugzerorc"), JSON.stringify(config));
+  const logged = () => vi.mocked(console.log).mock.calls.flat().join("\n");
+  const repairInput = () => mockRunRepairWorkflow.mock.calls[0][0];
+
+  it("are off by default", async () => {
+    await orchestrateAndFix({ cwd: projectDir });
+
+    expect(repairInput().tools).toBe(false);
+    expect(logged()).not.toContain("Tools on");
+  });
+
+  it("are passed to the repair when asked for, and announced", async () => {
+    await orchestrateAndFix({ cwd: projectDir, tools: true });
+
+    expect(repairInput()).toMatchObject({ tools: true, maxToolRequests: 3 });
+    expect(logged()).toContain("Tools on");
+    expect(logged()).toContain("up to 3 requests per attempt");
+  });
+
+  it("can be turned on and sized in .bugzerorc", async () => {
+    configure({ tools: true, maxToolRequests: 6 });
+
+    await orchestrateAndFix({ cwd: projectDir });
+
+    expect(repairInput()).toMatchObject({ tools: true, maxToolRequests: 6 });
+  });
+
+  it("can be turned off for one run although .bugzerorc turns them on", async () => {
+    configure({ tools: true });
+
+    await orchestrateAndFix({ cwd: projectDir, tools: false });
+
+    expect(repairInput().tools).toBe(false);
+  });
+
+  it("says that a request limit does nothing while they are off", async () => {
+    await orchestrateAndFix({ cwd: projectDir, maxToolRequests: 5 });
+
+    expect(logged()).toContain("--max-tool-requests has no effect");
+  });
+
+  it("rejects a bad setting before running anything", async () => {
+    configure({ tools: "yes" });
+
+    await expect(orchestrateAndFix({ cwd: projectDir })).rejects.toThrow("tools in .bugzerorc");
+    expect(mockRunValidationPipeline).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [true, 3],
+    [false, 0],
+  ])("previews the prompt that would really be sent (tools %s)", async (tools, toolRequests) => {
+    await orchestrateAndFix({ cwd: projectDir, printPrompt: true, tools });
+
+    expect(mockPreviewAnalysisPrompt).toHaveBeenCalledWith(projectDir, "error: broken", { toolRequests });
+  });
+
+  it("are not used by a dry run, which proposes no fix", async () => {
+    await orchestrateAndFix({ cwd: projectDir, dryRun: true, tools: true });
+
+    expect(mockRunRepairWorkflow).not.toHaveBeenCalled();
+    expect(logged()).not.toContain("Tools on");
   });
 });

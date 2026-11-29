@@ -11,6 +11,8 @@ newer version, the code is the final word.
   through [OpenRouter](https://openrouter.ai), using your own API key.
 - It never sends files outside your project, secret files (such as `.env`, `*.pem`, `*.key` and `.npmrc`),
   `node_modules`, build output or `.git`.
+- If you turn on `--tools` (off by default), the model can also ask for **other files and search results**
+  from your project. See [With --tools](#with---tools).
 - Nothing is sent when your project already passes.
 - You can see the exact text first with `bugzero rescue --print-prompt`, and keep `hunt` fully offline with
   `bugzero hunt --no-ai-report`.
@@ -43,13 +45,34 @@ After the run, one more call writes `bugzero-report.md`. It contains the root ca
 search and replace text of the patches (when the fix worked), or the unresolved error output, shortened to about
 20,000 characters (when it did not).
 
+## With --tools
+
+`bugzero rescue --tools`, or `"tools": true` in `.bugzerorc`, lets the model look further before it proposes a
+fix. It is **off unless you turn it on**. While it is on, one attempt can make several calls: the model asks,
+BugZero answers in the next prompt, and so on, up to 3 requests per attempt (1 to 20 with
+`--max-tool-requests`). Each prompt repeats the one before it with the answer added.
+
+- **Reading files:** up to 5 files per request, about 20,000 characters of each and 60,000 in total. The model
+  can ask for any line range, so over several requests it can see all of a long file.
+- **Searching:** the lines that contain a piece of text, up to 50 per search and 10 per file, each shortened to
+  about 200 characters. Files over 1 MB are not searched, a search stops after 5,000 files, and the generated
+  folders `.next`, `.turbo` and `coverage` are searched only when named.
+- **Never read or searched:** anything outside your project, secret files, files listed in `protect`, `.git`,
+  `node_modules`, folders named `build` or `dist`, and BugZero's backups. `allow` lifts a built-in rule, but
+  not one of your `protect` patterns.
+- Everything else in the project can be asked for, whether or not an error mentions it.
+- The log names each file and line range sent, and counts the lines a search sends.
+
+A file listed in `protect` is still included when your **error output** mentions it, as before; `protect` hides
+it only from these requests. The GitHub Action follows the same `.bugzerorc` settings.
+
 ## What is never sent
 
 - Files **outside your project folder**, even if an error log names them. Links (symlinks and junctions) that
   point out of the project are not followed.
 - **Secret files**: `.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc` and `.pypirc`, wherever they are in
   the project. You can lift this for a file such as `.env.example` with `allow` in `.bugzerorc`.
-- `node_modules`, `build`, `dist` and `.git`.
+- `node_modules`, and the `build`, `dist` and `.git` folders at the top of your project.
 - Your **API key**, except as the login header on the request to OpenRouter itself.
 - Anything at all when the project already passes.
 
@@ -65,13 +88,14 @@ standard error, so you can save the prompt with `bugzero rescue --print-prompt >
 `--json` output in the `prompt` field.
 
 It shows the first repair prompt, which is the one that carries your code. Later attempts add the notes from
-failed attempts, and the report call at the end is a separate, smaller prompt.
+failed attempts, and the report call at the end is a separate, smaller prompt. With `--tools`, the preview shows
+the offer made to the model, but not what it will go on to ask for.
 
 ## Keep it local
 
 - `bugzero hunt --no-ai-report` makes no network call. The report still lists each check and its raw output.
-- Add file patterns to `protect` in `.bugzerorc` to stop BugZero from editing them, and keep secrets out of your
-  logs and out of any file an error would mention.
+- Add file patterns to `protect` in `.bugzerorc` to stop BugZero from editing them, or from reading and searching
+  them with `--tools`. Keep secrets out of your logs and out of any file an error would mention.
 - `rescue` cannot fix anything without a model, so it has no offline mode yet. Use `--print-prompt` to review
   what it would send, or `hunt --no-ai-report` to stay offline.
 

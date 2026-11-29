@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_MAX_ATTEMPTS,
+  DEFAULT_MAX_TOOL_REQUESTS,
   DEFAULT_PATIENCE,
   resolveFocusTests,
   resolveMaxAttempts,
   resolveMaxTokens,
+  resolveMaxToolRequests,
   resolvePatience,
   resolveTimeoutMs,
+  resolveTools,
 } from "./options";
 
 describe("resolveTimeoutMs", () => {
@@ -164,5 +167,43 @@ describe("resolveFocusTests", () => {
 
   it("does not let a bad .bugzerorc value matter when the flag is given", () => {
     expect(resolveFocusTests(false, "nonsense")).toBe(false);
+  });
+});
+
+describe("resolveTools", () => {
+  it("is off unless turned on", () => {
+    expect(resolveTools(undefined, undefined)).toBe(false);
+  });
+
+  it("is turned on by .bugzerorc or the flag, and the flag wins", () => {
+    expect(resolveTools(undefined, true)).toBe(true);
+    expect(resolveTools(true, undefined)).toBe(true);
+    expect(resolveTools(true, false)).toBe(true);
+    expect(resolveTools(false, true)).toBe(false);
+  });
+
+  it.each([["true"], [1], [null], [{}]])("rejects %j in .bugzerorc, so a typo cannot silently share files", (value) => {
+    expect(() => resolveTools(undefined, value)).toThrow("tools in .bugzerorc must be true or false");
+  });
+});
+
+describe("resolveMaxToolRequests", () => {
+  it("defaults to 3", () => {
+    expect(DEFAULT_MAX_TOOL_REQUESTS).toBe(3);
+    expect(resolveMaxToolRequests(undefined, undefined)).toBe(3);
+  });
+
+  it("takes the flag over .bugzerorc", () => {
+    expect(resolveMaxToolRequests(undefined, 5)).toBe(5);
+    expect(resolveMaxToolRequests(1, 5)).toBe(1);
+    expect(resolveMaxToolRequests(20, undefined)).toBe(20);
+  });
+
+  it.each([0, -1, 1.5, 21, Number.NaN])("rejects --max-tool-requests %s", (value) => {
+    expect(() => resolveMaxToolRequests(value, undefined)).toThrow("--max-tool-requests must be a whole number from 1 to 20");
+  });
+
+  it.each([[0], ["3"], [null], [100]])("rejects %j in .bugzerorc, naming the file", (value) => {
+    expect(() => resolveMaxToolRequests(undefined, value)).toThrow("maxToolRequests in .bugzerorc");
   });
 });

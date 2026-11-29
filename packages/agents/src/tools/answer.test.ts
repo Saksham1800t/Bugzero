@@ -1,9 +1,8 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { buildAnalysisPrompt } from "@opspilot/prompts";
 import { createProtectedPathRules } from "@opspilot/shared";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { answerToolRequest } from "./index";
 
 let project: string;
@@ -29,42 +28,31 @@ describe("answerToolRequest", () => {
   it("returns the requested files", () => {
     const answer = answerToolRequest('{"tool":"read_file","files":["types.ts"]}', project, rules);
 
-    expect(answer).toContain("Files you asked for");
-    expect(answer).toContain("export type Id = number;");
+    expect(answer?.text).toContain("Files you asked for");
+    expect(answer?.text).toContain("export type Id = number;");
   });
 
-  it("tells the model what was wrong with its request and shows the right shape", () => {
+  it("returns search results", () => {
+    const answer = answerToolRequest('{"tool":"search","text":"type Id"}', project, rules);
+
+    expect(answer?.text).toContain("Search results");
+    expect(answer?.text).toContain("types.ts:1:");
+  });
+
+  it("tells the model what was wrong with its request and shows the right shapes", () => {
     const answer = answerToolRequest('{"tool":"grep","pattern":"x"}', project, rules);
 
-    expect(answer).toContain("could not be used");
-    expect(answer).toContain("grep");
-    expect(answer).toContain('"tool": "read_file"');
+    expect(answer?.text).toContain("could not be used");
+    expect(answer?.text).toContain("grep");
+    expect(answer?.text).toContain('"tool": "read_file"');
+    expect(answer?.text).toContain('"tool": "search"');
+    expect(answer?.summary).toContain("could not be used");
   });
 
-  it("protects secrets even when no rules are passed", () => {
-    const answer = answerToolRequest('{"tool":"read_file","files":[".env"]}', project);
-
-    expect(answer).not.toContain("TOP-SECRET-VALUE");
-  });
-
-  it("serves a scripted model until it replies with a fix, without ever sending a secret", async () => {
-    const model = vi
-      .fn<(prompt: string) => Promise<string>>()
-      .mockResolvedValueOnce('{"tool":"write_file","files":["types.ts"]}')
-      .mockResolvedValueOnce('{"tool":"read_file","files":[".env","../x","types.ts"]}')
-      .mockResolvedValueOnce(fix);
-
-    let prompt = buildAnalysisPrompt("error TS2322", project, { rules, fileRequests: true });
-    let reply = await model(prompt);
-    for (let answer = answerToolRequest(reply, project, rules); answer !== null; answer = answerToolRequest(reply, project, rules)) {
-      prompt += `\n\n${answer}`;
-      reply = await model(prompt);
+  it.each(['{"tool":"read_file","files":[".env"]}', '{"tool":"search","text":"TOKEN"}'])(
+    "protects secrets even when no rules are passed: %s",
+    (reply) => {
+      expect(answerToolRequest(reply, project)?.text).not.toContain("TOP-SECRET-VALUE");
     }
-
-    expect(reply).toBe(fix);
-    expect(model).toHaveBeenCalledTimes(3);
-    const lastPrompt = model.mock.calls[2][0];
-    expect(lastPrompt).toContain("export type Id = number;");
-    expect(lastPrompt).not.toContain("TOP-SECRET-VALUE");
-  });
+  );
 });

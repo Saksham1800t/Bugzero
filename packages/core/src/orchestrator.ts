@@ -14,7 +14,15 @@ import { pathToFileURL } from "url";
 import { detectFramework } from "./framework-detector";
 import { buildDryRunFallbackReport, buildDryRunMetadata, buildDryRunPrompt } from "./dry-run-report";
 import { getLocalConfig } from "@opspilot/config";
-import { resolveFocusTests, resolveMaxAttempts, resolveMaxTokens, resolvePatience, resolveTimeoutMs } from "./options";
+import {
+  resolveFocusTests,
+  resolveMaxAttempts,
+  resolveMaxTokens,
+  resolveMaxToolRequests,
+  resolvePatience,
+  resolveTimeoutMs,
+  resolveTools,
+} from "./options";
 import { assertNodeProject } from "./project-check";
 import { OpenRouterProvider } from "@opspilot/ai-provider";
 import { buildHuntDiagnosisPrompt, buildRescueFailurePrompt, buildRescueSuccessPrompt } from "./report-prompts";
@@ -70,6 +78,13 @@ export interface OrchestrateOptions {
    * .bugzerorc, else no limit). 0 means no limit.
    */
   maxTokens?: number;
+  /**
+   * `rescue` only: let the model ask to read and search the project before it proposes a fix, which sends it
+   * more of your files (default: from .bugzerorc, else false).
+   */
+  tools?: boolean;
+  /** `rescue` only: with tools on, the most such requests per attempt (default: from .bugzerorc, else 3) */
+  maxToolRequests?: number;
   /** When true, only analyse — never write files */
   dryRun?: boolean;
   /** Stop any build/lint/test command that runs longer than this many seconds (default: no limit) */
@@ -123,6 +138,18 @@ export async function orchestrateAndFix(
   const patience = resolvePatience(options.patience, config.patience);
   const focusTests = resolveFocusTests(options.focusTests, config.focusTests);
   const maxTokens = resolveMaxTokens(options.maxTokens, config.maxTokens);
+  const tools = resolveTools(options.tools, config.tools);
+  const maxToolRequests = resolveMaxToolRequests(options.maxToolRequests, config.maxToolRequests);
+  /** Said once it is clear a fix will be asked for (or previewed), since it changes what can be sent. */
+  const announceTools = () => {
+    if (tools) {
+      console.log(
+        `[BugZero] Tools on: the AI model may ask to read and search project files, up to ${maxToolRequests} request${maxToolRequests === 1 ? "" : "s"} per attempt.`
+      );
+    } else if (options.maxToolRequests !== undefined) {
+      console.log("[BugZero] --max-tool-requests has no effect because tools are off (turn them on with --tools).");
+    }
+  };
 
   // ── Step 1: Initial validation run ──────────────────────────────────────
   console.log(`[BugZero] Running validation pipeline in: ${cwd}`);
@@ -150,11 +177,12 @@ export async function orchestrateAndFix(
 
   if (options.printPrompt) {
     console.log("[BugZero] --print-prompt: showing the first prompt without sending it.");
+    announceTools();
     return {
       success: false,
       attempts: 0,
       finalOutput: pipelineResult.output,
-      promptPreview: previewAnalysisPrompt(cwd, pipelineResult.output),
+      promptPreview: previewAnalysisPrompt(cwd, pipelineResult.output, { toolRequests: tools ? maxToolRequests : 0 }),
     };
   }
 
@@ -179,6 +207,7 @@ export async function orchestrateAndFix(
   }
 
   // ── Step 3: AI fix loop via LangGraph ───────────────────────────────────
+  announceTools();
   const finalState = await runRepairWorkflow({
     cwd,
     logs: pipelineResult.output,
@@ -188,6 +217,8 @@ export async function orchestrateAndFix(
     patience,
     focusTests,
     maxTokens,
+    tools,
+    maxToolRequests,
     initialStep: pipelineResult.step,
   });
 

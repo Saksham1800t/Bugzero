@@ -17,13 +17,15 @@ export const DEFAULT_SECRET_PATTERNS: readonly string[] = [
 ];
 
 /**
- * Files the AI model may not ask to read: secrets, git internals, installed dependencies, and
- * BugZero's own backups.
+ * Files the AI model may not ask to read or search: secrets, git internals, installed dependencies, build
+ * output, and BugZero's own backups.
  */
 export const DEFAULT_UNREADABLE_PATTERNS: readonly string[] = [
   ...DEFAULT_SECRET_PATTERNS,
   ".git/",
   "node_modules/",
+  "build/",
+  "dist/",
   "*.opspilot.bak",
   "*.opspilot.bak.sha",
 ];
@@ -63,7 +65,10 @@ export interface ProtectedPathRules {
   editBlockedBy(relPath: string): string | undefined;
   /** The pattern that keeps `relPath` away from the AI model, or undefined if it may be shown. */
   secretBlockedBy(relPath: string): string | undefined;
-  /** The pattern that stops the AI model asking to read `relPath`, or undefined if it may ask for it. */
+  /**
+   * The pattern that stops the AI model reading or searching `relPath` when it asks to, or undefined if it may.
+   * The project's `protect` patterns count here too.
+   */
   readBlockedBy(relPath: string): string | undefined;
 }
 
@@ -142,16 +147,14 @@ export function createProtectedPathRules(settings: ProtectionSettings = {}): Pro
     return firstMatch(matchers, normalized)?.pattern;
   };
 
+  /** Like `blockedUnlessAllowed`, but a pattern the project lists in `protect` blocks whatever `allow` says. */
+  const blockedOrProtected = (matchers: Matcher[], relPath: string) =>
+    firstMatch(extra, normalizePath(relPath))?.pattern ?? blockedUnlessAllowed(matchers, relPath);
+
   return {
-    editBlockedBy(relPath) {
-      const normalized = normalizePath(relPath);
-      const own = firstMatch(extra, normalized);
-      if (own) return own.pattern;
-      if (firstMatch(allowed, normalized)) return undefined;
-      return firstMatch(defaults, normalized)?.pattern;
-    },
+    editBlockedBy: (relPath) => blockedOrProtected(defaults, relPath),
     secretBlockedBy: (relPath) => blockedUnlessAllowed(secrets, relPath),
-    readBlockedBy: (relPath) => blockedUnlessAllowed(unreadable, relPath),
+    readBlockedBy: (relPath) => blockedOrProtected(unreadable, relPath),
   };
 }
 

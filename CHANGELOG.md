@@ -9,6 +9,18 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **The AI model can read and search your project, if you let it.** `rescue --tools`, or `tools: true` in
+  `.bugzerorc`, lets the model ask to read files or search for a piece of text before it proposes a fix. It is
+  off by default because it sends more of your code. Each attempt allows 3 requests (`--max-tool-requests`,
+  1 to 20), every request is logged with what is sent, and requests count against `--max-tokens`.
+
+### Changed
+
+- With tools on, the model is also refused files listed in `protect`, and anything in a `build` or `dist`
+  folder.
+
 ## [0.0.62] - 2026-11-29
 
 ### Changed

@@ -1,3 +1,6 @@
+import { MAX_SEARCH_TEXT_CHARS } from "@opspilot/prompts";
+import type { SearchRequest } from "./search";
+
 /** One file the model asked to see. Line numbers start at 1 and include both ends. */
 export interface FileRequest {
   path: string;
@@ -9,6 +12,7 @@ export type ToolRequest =
   /** Not a tool request: handle the reply as a fix */
   | { kind: "none" }
   | { kind: "read_file"; files: FileRequest[] }
+  | ({ kind: "search" } & SearchRequest)
   /** The model tried to use a tool but got it wrong. The error is written to be shown back to it. */
   | { kind: "invalid"; error: string };
 
@@ -46,10 +50,34 @@ function parseFile(entry: unknown): FileRequest | string {
   return request;
 }
 
+function parseReadFile(request: Record<string, unknown>): ToolRequest {
+  if (!Array.isArray(request.files) || request.files.length === 0) {
+    return invalid('"files" must be a list with at least one entry, each with a "path".');
+  }
+
+  const files: FileRequest[] = [];
+  for (const entry of request.files) {
+    const file = parseFile(entry);
+    if (typeof file === "string") return invalid(file);
+    files.push(file);
+  }
+  return { kind: "read_file", files };
+}
+
+function parseSearch({ text, path }: Record<string, unknown>): ToolRequest {
+  if (typeof text !== "string" || text.trim() === "" || /[\r\n]/.test(text) || text.length > MAX_SEARCH_TEXT_CHARS) {
+    return invalid(`"text" must be the text to find: one line of at most ${MAX_SEARCH_TEXT_CHARS} characters.`);
+  }
+  if (path === undefined || path === null || (typeof path === "string" && path.trim() === "")) {
+    return { kind: "search", text };
+  }
+  if (typeof path !== "string") return invalid('"path" must name one folder or file, or be left out.');
+  return { kind: "search", text, path };
+}
+
 /**
- * Reads a model's reply as a tool request, such as
- * `{"tool": "read_file", "files": [{"path": "src/a.ts"}]}`. A reply that proposes a fix is never treated
- * as a request, even if it also names a tool.
+ * Reads a model's reply as a tool request, such as `{"tool": "search", "text": "interface User"}`. A reply
+ * that proposes a fix is never treated as a request, even if it also names a tool.
  */
 export function parseToolRequest(reply: string): ToolRequest {
   const cleaned = reply
@@ -70,18 +98,12 @@ export function parseToolRequest(reply: string): ToolRequest {
 
   if (!isObject(parsed) || !("tool" in parsed)) return NONE;
   if (Array.isArray(parsed.patches) && parsed.patches.length > 0) return NONE;
-  if (parsed.tool !== "read_file") {
-    return invalid(`There is no tool called ${JSON.stringify(parsed.tool)}. The only tool is "read_file".`);
+  switch (parsed.tool) {
+    case "read_file":
+      return parseReadFile(parsed);
+    case "search":
+      return parseSearch(parsed);
+    default:
+      return invalid(`There is no tool called ${JSON.stringify(parsed.tool)}. The tools are "read_file" and "search".`);
   }
-  if (!Array.isArray(parsed.files) || parsed.files.length === 0) {
-    return invalid('"files" must be a list with at least one entry, each with a "path".');
-  }
-
-  const files: FileRequest[] = [];
-  for (const entry of parsed.files) {
-    const file = parseFile(entry);
-    if (typeof file === "string") return invalid(file);
-    files.push(file);
-  }
-  return { kind: "read_file", files };
 }

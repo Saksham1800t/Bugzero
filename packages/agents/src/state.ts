@@ -133,6 +133,16 @@ export const GraphState = Annotation.Root({
     reducer: (_, value) => value,
     default: () => null,
   }),
+  /** Whether the model may ask to read and search the project before proposing a fix */
+  tools: Annotation<boolean | undefined>({
+    reducer: (_, value) => value,
+    default: () => false,
+  }),
+  /** With tools on, the most requests to read or search in each attempt */
+  maxToolRequests: Annotation<number>({
+    reducer: (_, value) => value ?? 3,
+    default: () => 3,
+  }),
   /** Per-command timeout in milliseconds for validation steps (undefined = no limit) */
   timeoutMs: Annotation<number | undefined>({
     reducer: (_, value) => value,

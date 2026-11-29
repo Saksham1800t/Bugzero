@@ -13,6 +13,10 @@ export interface BugZeroConfig {
   focusTests?: boolean;
   /** The most AI tokens a `rescue` run may use, including its report (0 or not set means no limit). */
   maxTokens?: number;
+  /** Set to true to let the model ask to read and search the project during `rescue`. */
+  tools?: boolean;
+  /** With `tools`, the most such requests in each fix attempt (1 to 20, default 3). */
+  maxToolRequests?: number;
 }
 
 const CONFIG_FILENAME = ".bugzerorc";
