@@ -20,6 +20,10 @@ describe("default rules", () => {
     "apps/web/.env.local",
     "certs/server.pem",
     "keys/deploy.key",
+    ".npmrc",
+    "apps/web/.npmrc",
+    ".netrc",
+    ".pypirc",
     ".git/config",
     "packages/lib/.git/HEAD",
     ".github/workflows/ci.yml",
@@ -59,6 +63,27 @@ describe("default rules", () => {
     expect(rules.secretBlockedBy(".github/workflows/ci.yml")).toBeUndefined();
     expect(rules.secretBlockedBy("src/index.ts")).toBeUndefined();
   });
+
+  it("treats files that hold package registry or login tokens as secrets", () => {
+    for (const file of [".npmrc", "apps/web/.npmrc", ".netrc", ".pypirc"]) {
+      expect(rules.secretBlockedBy(file)).toBeDefined();
+    }
+    expect(rules.secretBlockedBy(".nvmrc")).toBeUndefined();
+  });
+
+  it.each([".env", "certs/server.pem", ".npmrc", ".git/config", "node_modules/x/index.js", "a.ts.opspilot.bak", "a.ts.opspilot.bak.sha"])(
+    "does not let the model ask to read %s",
+    (file) => {
+      expect(rules.readBlockedBy(file)).toBeDefined();
+    }
+  );
+
+  it.each(["src/index.ts", "package.json", "pnpm-lock.yaml", ".github/workflows/ci.yml", "dist/index.js"])(
+    "lets the model ask to read %s",
+    (file) => {
+      expect(rules.readBlockedBy(file)).toBeUndefined();
+    }
+  );
 
   it("reports which pattern matched, so the model and the user can be told", () => {
     expect(rules.editBlockedBy("apps/web/.env.local")).toBe(".env.*");
@@ -110,6 +135,15 @@ describe("project settings", () => {
     // The rest of the defaults still apply.
     expect(rules.editBlockedBy(".env.local")).toBeDefined();
     expect(rules.editBlockedBy("pnpm-lock.yaml")).toBeDefined();
+  });
+
+  it("allow lifts a default for read requests too, and protect does not add to them", () => {
+    const rules = createProtectedPathRules({ protect: ["config/prod.json"], allow: [".npmrc", "node_modules/"] });
+
+    expect(rules.readBlockedBy(".npmrc")).toBeUndefined();
+    expect(rules.readBlockedBy("node_modules/x/index.js")).toBeUndefined();
+    expect(rules.readBlockedBy("config/prod.json")).toBeUndefined();
+    expect(rules.readBlockedBy(".env")).toBeDefined();
   });
 
   it("a protect pattern still wins over an allow pattern", () => {

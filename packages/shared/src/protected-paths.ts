@@ -5,7 +5,28 @@ import path from "path";
  * Files that hold secrets. They are never edited, and never sent to the AI model, even if an error
  * log mentions their path.
  */
-export const DEFAULT_SECRET_PATTERNS: readonly string[] = [".env", ".env.*", "*.pem", "*.key"];
+export const DEFAULT_SECRET_PATTERNS: readonly string[] = [
+  ".env",
+  ".env.*",
+  "*.pem",
+  "*.key",
+  // These can hold registry or login tokens.
+  ".npmrc",
+  ".netrc",
+  ".pypirc",
+];
+
+/**
+ * Files the AI model may not ask to read: secrets, git internals, installed dependencies, and
+ * BugZero's own backups.
+ */
+export const DEFAULT_UNREADABLE_PATTERNS: readonly string[] = [
+  ...DEFAULT_SECRET_PATTERNS,
+  ".git/",
+  "node_modules/",
+  "*.opspilot.bak",
+  "*.opspilot.bak.sha",
+];
 
 /**
  * Files BugZero never edits by default: secrets, git internals, CI configuration, lockfiles,
@@ -42,6 +63,8 @@ export interface ProtectedPathRules {
   editBlockedBy(relPath: string): string | undefined;
   /** The pattern that keeps `relPath` away from the AI model, or undefined if it may be shown. */
   secretBlockedBy(relPath: string): string | undefined;
+  /** The pattern that stops the AI model asking to read `relPath`, or undefined if it may ask for it. */
+  readBlockedBy(relPath: string): string | undefined;
 }
 
 type Matcher = { pattern: string; test: (normalizedPath: string) => boolean };
@@ -108,8 +131,16 @@ function firstMatch(matchers: Matcher[], normalizedPath: string): Matcher | unde
 export function createProtectedPathRules(settings: ProtectionSettings = {}): ProtectedPathRules {
   const defaults = compileAll(DEFAULT_PROTECTED_PATTERNS);
   const secrets = compileAll(DEFAULT_SECRET_PATTERNS);
+  const unreadable = compileAll(DEFAULT_UNREADABLE_PATTERNS);
   const extra = compileAll(settings.protect);
   const allowed = compileAll(settings.allow);
+
+  /** The pattern in `matchers` that matches `relPath`, unless the project allows that file. */
+  const blockedUnlessAllowed = (matchers: Matcher[], relPath: string) => {
+    const normalized = normalizePath(relPath);
+    if (firstMatch(allowed, normalized)) return undefined;
+    return firstMatch(matchers, normalized)?.pattern;
+  };
 
   return {
     editBlockedBy(relPath) {
@@ -119,11 +150,8 @@ export function createProtectedPathRules(settings: ProtectionSettings = {}): Pro
       if (firstMatch(allowed, normalized)) return undefined;
       return firstMatch(defaults, normalized)?.pattern;
     },
-    secretBlockedBy(relPath) {
-      const normalized = normalizePath(relPath);
-      if (firstMatch(allowed, normalized)) return undefined;
-      return firstMatch(secrets, normalized)?.pattern;
-    },
+    secretBlockedBy: (relPath) => blockedUnlessAllowed(secrets, relPath),
+    readBlockedBy: (relPath) => blockedUnlessAllowed(unreadable, relPath),
   };
 }
 

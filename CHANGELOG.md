@@ -9,6 +9,17 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Changed
+
+- **`.npmrc`, `.netrc` and `.pypirc` are now treated as secret files**, because they can hold registry or
+  login tokens. Like `.env`, they are no longer sent to the AI model, and a fix may no longer edit them.
+  If your project needs a fix in one of them, add it to `allow` in `.bugzerorc`.
+
+### Added
+
+- Groundwork for letting the AI model ask to read project files, with containment, secret and size checks.
+  No command uses it yet, so it sends nothing new.
+
 ## [0.0.61] - 2026-11-29
 
 ### Added

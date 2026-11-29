@@ -9,8 +9,8 @@ newer version, the code is the final word.
 
 - BugZero sends your **error logs** and the **contents of source files those logs mention** to an AI model
   through [OpenRouter](https://openrouter.ai), using your own API key.
-- It never sends files outside your project, secret files (`.env`, `*.pem`, `*.key`), `node_modules`, build
-  output or `.git`.
+- It never sends files outside your project, secret files (such as `.env`, `*.pem`, `*.key` and `.npmrc`),
+  `node_modules`, build output or `.git`.
 - Nothing is sent when your project already passes.
 - You can see the exact text first with `bugzero rescue --print-prompt`, and keep `hunt` fully offline with
   `bugzero hunt --no-ai-report`.
@@ -47,8 +47,8 @@ search and replace text of the patches (when the fix worked), or the unresolved 
 
 - Files **outside your project folder**, even if an error log names them. Links (symlinks and junctions) that
   point out of the project are not followed.
-- **Secret files**: `.env`, `.env.*`, `*.pem` and `*.key`, wherever they are in the project. You can lift this
-  for a file such as `.env.example` with `allow` in `.bugzerorc`.
+- **Secret files**: `.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc` and `.pypirc`, wherever they are in
+  the project. You can lift this for a file such as `.env.example` with `allow` in `.bugzerorc`.
 - `node_modules`, `build`, `dist` and `.git`.
 - Your **API key**, except as the login header on the request to OpenRouter itself.
 - Anything at all when the project already passes.

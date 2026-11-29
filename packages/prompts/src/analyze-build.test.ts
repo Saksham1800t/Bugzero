@@ -4,6 +4,7 @@ import path from "path";
 import { createProtectedPathRules } from "@opspilot/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildAnalysisPrompt, truncateLogs } from "./analyze-build";
+import { FILE_REQUEST_EXAMPLE } from "./file-requests";
 
 describe("truncateLogs", () => {
   it("returns short logs unchanged", () => {
@@ -105,6 +106,14 @@ describe("buildAnalysisPrompt", () => {
       expect(prompt).not.toContain(SECRET);
     });
 
+    it("does not send an .npmrc file, which can hold registry tokens", () => {
+      writeAt(".npmrc", `//registry.npmjs.org/:_authToken=${SECRET}`);
+
+      const prompt = buildAnalysisPrompt(`npm ERR! invalid config in "./.npmrc"`, tmpDir);
+
+      expect(prompt).not.toContain(SECRET);
+    });
+
     it("still sends ordinary source files", () => {
       writeAt("src/index.ts", "export const visible = 'ordinary-file-content';");
 
@@ -182,6 +191,24 @@ describe("buildAnalysisPrompt", () => {
       const prompt = buildAnalysisPrompt(`error in ${path.join(tmpDir, "inside.ts")}`, tmpDir);
 
       expect(prompt).toContain("INSIDE_MARKER");
+    });
+  });
+
+  describe("asking for files", () => {
+    it("is not offered unless it is switched on", () => {
+      const prompt = buildAnalysisPrompt("error TS2304", tmpDir);
+
+      expect(prompt).not.toContain("read_file");
+    });
+
+    it("adds only the instructions, with the limits, when switched on", () => {
+      const without = buildAnalysisPrompt("error TS2304", tmpDir);
+      const prompt = buildAnalysisPrompt("error TS2304", tmpDir, { fileRequests: true });
+
+      expect(prompt.startsWith(without)).toBe(true);
+      expect(prompt).toContain(FILE_REQUEST_EXAMPLE);
+      expect(prompt).toContain("at most 5 files");
+      expect(prompt).toContain("startLine");
     });
   });
 

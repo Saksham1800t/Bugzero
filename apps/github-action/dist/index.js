@@ -26250,6 +26250,7 @@ var require_dist = __commonJS({
     __export2(index_exports, {
       DEFAULT_PROTECTED_PATTERNS: () => DEFAULT_PROTECTED_PATTERNS,
       DEFAULT_SECRET_PATTERNS: () => DEFAULT_SECRET_PATTERNS,
+      DEFAULT_UNREADABLE_PATTERNS: () => DEFAULT_UNREADABLE_PATTERNS,
       MAX_REPLY_TOKENS: () => MAX_REPLY_TOKENS,
       MIN_REPLY_TOKENS: () => MIN_REPLY_TOKENS,
       checkBudget: () => checkBudget,
@@ -26309,7 +26310,23 @@ var require_dist = __commonJS({
     }
     var import_fs22 = __toESM2(require("fs"));
     var import_path22 = __toESM2(require("path"));
-    var DEFAULT_SECRET_PATTERNS = [".env", ".env.*", "*.pem", "*.key"];
+    var DEFAULT_SECRET_PATTERNS = [
+      ".env",
+      ".env.*",
+      "*.pem",
+      "*.key",
+      // These can hold registry or login tokens.
+      ".npmrc",
+      ".netrc",
+      ".pypirc"
+    ];
+    var DEFAULT_UNREADABLE_PATTERNS = [
+      ...DEFAULT_SECRET_PATTERNS,
+      ".git/",
+      "node_modules/",
+      "*.opspilot.bak",
+      "*.opspilot.bak.sha"
+    ];
     var DEFAULT_PROTECTED_PATTERNS = [
       ...DEFAULT_SECRET_PATTERNS,
       ".git/",
@@ -26370,8 +26387,14 @@ var require_dist = __commonJS({
     function createProtectedPathRules(settings = {}) {
       const defaults = compileAll(DEFAULT_PROTECTED_PATTERNS);
       const secrets = compileAll(DEFAULT_SECRET_PATTERNS);
+      const unreadable = compileAll(DEFAULT_UNREADABLE_PATTERNS);
       const extra = compileAll(settings.protect);
       const allowed = compileAll(settings.allow);
+      const blockedUnlessAllowed = (matchers, relPath) => {
+        const normalized = normalizePath(relPath);
+        if (firstMatch(allowed, normalized)) return void 0;
+        return firstMatch(matchers, normalized)?.pattern;
+      };
       return {
         editBlockedBy(relPath) {
           const normalized = normalizePath(relPath);
@@ -26380,11 +26403,8 @@ var require_dist = __commonJS({
           if (firstMatch(allowed, normalized)) return void 0;
           return firstMatch(defaults, normalized)?.pattern;
         },
-        secretBlockedBy(relPath) {
-          const normalized = normalizePath(relPath);
-          if (firstMatch(allowed, normalized)) return void 0;
-          return firstMatch(secrets, normalized)?.pattern;
-        }
+        secretBlockedBy: (relPath) => blockedUnlessAllowed(secrets, relPath),
+        readBlockedBy: (relPath) => blockedUnlessAllowed(unreadable, relPath)
       };
     }
     function toRelative(root, target) {
@@ -111028,13 +111048,30 @@ var require_dist10 = __commonJS({
     var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
     var index_exports = {};
     __export2(index_exports, {
+      FILE_REQUEST_EXAMPLE: () => FILE_REQUEST_EXAMPLE,
+      MAX_FILES_PER_REQUEST: () => MAX_FILES_PER_REQUEST,
+      MAX_REQUESTED_FILE_CHARS: () => MAX_REQUESTED_FILE_CHARS,
+      MAX_REQUEST_CHARS: () => MAX_REQUEST_CHARS,
       buildAnalysisPrompt: () => buildAnalysisPrompt,
+      fileRequestInstructions: () => fileRequestInstructions,
       truncateLogs: () => truncateLogs
     });
     module2.exports = __toCommonJS2(index_exports);
     var import_shared2 = require_dist();
     var import_fs2 = __toESM2(require("fs"));
     var import_path2 = __toESM2(require("path"));
+    var MAX_FILES_PER_REQUEST = 5;
+    var MAX_REQUESTED_FILE_CHARS = 2e4;
+    var MAX_REQUEST_CHARS = 6e4;
+    var FILE_REQUEST_EXAMPLE = '{"tool": "read_file", "files": [{"path": "src/types.ts"}, {"path": "src/server.ts", "startLine": 200, "endLine": 320}]}';
+    function fileRequestInstructions() {
+      return `### Asking for files
+If you cannot write a correct fix without seeing a file that is not shown above, reply with ONLY a request like this instead of a fix:
+${FILE_REQUEST_EXAMPLE}
+- "path" is relative to the project root. "startLine" and "endLine" are optional.
+- One request may ask for at most ${MAX_FILES_PER_REQUEST} files. At most ${MAX_REQUESTED_FILE_CHARS} characters of each file, and ${MAX_REQUEST_CHARS} in total, are returned; use line ranges to see the rest.
+- Secret files, .git and node_modules are never shown.`;
+    }
     var MAX_LOG_CHARS = 2e4;
     var MAX_FILE_CHARS = 2e4;
     var MAX_CONTEXT_CHARS = 6e4;
@@ -111207,6 +111244,9 @@ ${w}`).join("\n\n")}
       }
       compilerLogs = truncateLogs(compilerLogs);
       const contextSection = getContextFiles(compilerLogs, cwd, options.rules ?? (0, import_shared2.createProtectedPathRules)());
+      const fileRequestSection = options.fileRequests ? `
+
+${fileRequestInstructions()}` : "";
       return `You are an expert software engineer specialising in fixing build, lint, and test failures.
 
 A project located at "${cwd}" failed to build. Here is the error output (very long output is shortened in the middle):
@@ -111240,7 +111280,7 @@ Critical rules:
 - Each "search" must be an EXACT character-for-character substring of that file's current content.
 - Each "replace" must be syntactically valid code.
 - If two patches target the same file, list them in the order they should be applied, and make sure each "search" reflects the file's content *after* the previous patch in this list has been applied to it.
-- Do NOT add backticks, markdown, or any text outside the JSON object.`;
+- Do NOT add backticks, markdown, or any text outside the JSON object.${fileRequestSection}`;
     }
   }
 });
