@@ -9,6 +9,19 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Changed
+
+- **A `.bugzerorc` that cannot be used now stops BugZero** instead of being ignored: invalid JSON, a file saved
+  as UTF-16, or `protect`, `allow` or `model` of the wrong type. Before, your protected files and custom
+  commands were silently dropped. If a run now stops, fix the file the message names. `undo` is the
+  exception: it warns and still restores your files, using the built-in protection rules.
+
+### Fixed
+
+- Saving a model with `bugzero vibe` no longer overwrites a settings file that could not be read, which
+  deleted every other setting in it.
+- A `.bugzerorc` that starts with a UTF-8 byte order mark is now read instead of ignored.
+
 ## [0.0.65] - 2026-12-01
 
 ### Added

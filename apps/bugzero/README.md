@@ -349,6 +349,8 @@ Patterns are relative to the project and ignore case. `*` matches within a folde
 
 `bugzero vibe` creates the file if it is missing and only changes `model`, so your other settings are kept.
 
+Mistakes are not ignored. If `.bugzerorc` is not valid JSON, or a setting has the wrong type (for example `protect` written as text instead of a list), BugZero stops and says what is wrong before it runs or sends anything. `bugzero undo` is the exception: it warns you and restores your files using the built-in protection rules. Save the file as UTF-8. Keys BugZero does not recognise are ignored, so check their spelling.
+
 ### Your own commands
 
 To run something other than your `package.json` scripts, add `commands`:

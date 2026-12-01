@@ -250,10 +250,19 @@ program
   .action((opts) => {
     try {
       const cwd = path.resolve(opts.path);
+      // A settings file that cannot be used must not stop someone getting their files back.
+      let settings: ReturnType<typeof getProtectionSettings> | undefined;
+      try {
+        settings = getProtectionSettings(cwd);
+      } catch (error: any) {
+        console.warn(
+          `\n⚠️  [BugZero] ${error.message}\n   Undo is going ahead with the built-in protection rules; your protect and allow lists are not applied.`
+        );
+      }
       const entries = undoChanges(cwd, {
         dryRun: opts.dryRun === true,
         force: opts.force === true,
-        protection: createProtectedPathRules(getProtectionSettings(cwd)),
+        protection: createProtectedPathRules(settings),
       });
       const summary = buildUndoSummary(entries, { dryRun: opts.dryRun === true });
       console.log();
@@ -285,6 +294,16 @@ program
     const { getLocalConfig, saveLocalConfig } = await import("@opspilot/config");
     const readline = await import("readline");
     const axios = (await import("axios")).default;
+
+    // Checked before anything else: a choice could not be saved into a file that cannot be read.
+    let currentModel: string;
+    try {
+      currentModel = getLocalConfig().model || "deepseek/deepseek-chat";
+    } catch (error: any) {
+      console.error(`\n❌ [BugZero] Execution failed: ${error.message}`);
+      process.exitCode = 1;
+      return;
+    }
 
     console.log(`\n🧠 BugZero Brain Selector`);
     console.log(`──────────────────────────────────────────────`);
@@ -320,7 +339,6 @@ program
       ];
     }
 
-    const currentModel = getLocalConfig().model || "deepseek/deepseek-chat";
     console.log(`\nCurrent active model: \x1b[36m${currentModel}\x1b[0m\n`);
 
     popularModels.forEach((m, idx) => {

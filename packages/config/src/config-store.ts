@@ -23,17 +23,63 @@ export interface BugZeroConfig {
 
 const CONFIG_FILENAME = ".bugzerorc";
 
-export function getLocalConfig(cwd = process.cwd()): BugZeroConfig {
+/** The file is there but cannot be used. The message says what is wrong and what to do about it. */
+function configError(configPath: string, problem: string): Error {
+  return new Error(`${configPath} ${problem} Fix it, or delete the file to use the default settings.`);
+}
+
+/** The text of the settings file, or undefined when there is none. */
+function readConfigText(configPath: string): string | undefined {
+  let bytes: Buffer;
   try {
-    const configPath = path.resolve(cwd, CONFIG_FILENAME);
-    if (fs.existsSync(configPath)) {
-      const content = fs.readFileSync(configPath, "utf-8");
-      return JSON.parse(content);
-    }
-  } catch (e) {
-    // Ignore error
+    bytes = fs.readFileSync(configPath);
+  } catch (error) {
+    const { code, message } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+    throw configError(configPath, `could not be read (${message}).`);
   }
-  return {};
+
+  const utf16 = (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff);
+  if (utf16) throw configError(configPath, "is saved as UTF-16, which BugZero cannot read. Save it as UTF-8.");
+
+  const text = bytes.toString("utf-8");
+  // Some Windows editors begin a UTF-8 file with a byte order mark, which JSON does not allow.
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
+/** The settings read here must have the right type; the others are checked where they are used. */
+function checkTypes(configPath: string, config: Record<string, unknown>): void {
+  for (const key of ["protect", "allow"]) {
+    const value = config[key];
+    if (value !== undefined && !(Array.isArray(value) && value.every((entry) => typeof entry === "string"))) {
+      throw configError(configPath, `has a "${key}" that is not a list of text, such as ["config/prod.json"].`);
+    }
+  }
+  if (config.model !== undefined && typeof config.model !== "string") {
+    throw configError(configPath, 'has a "model" that is not text.');
+  }
+}
+
+/**
+ * The project's settings from `.bugzerorc`, or none when there is no such file or it is empty. A file that
+ * cannot be used is an error: ignoring it would silently drop the user's protected files and commands.
+ */
+export function getLocalConfig(cwd = process.cwd()): BugZeroConfig {
+  const configPath = path.resolve(cwd, CONFIG_FILENAME);
+  const text = readConfigText(configPath);
+  if (text === undefined || text.trim() === "") return {};
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    throw configError(configPath, `is not valid JSON (${(error as Error).message}).`);
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw configError(configPath, 'must hold a JSON object, such as {"model": "..."}.');
+  }
+  checkTypes(configPath, parsed as Record<string, unknown>);
+  return parsed as BugZeroConfig;
 }
 
 /** Saves `config`, keeping any other settings already in the file (such as `protect` and `allow`). */
@@ -43,15 +89,15 @@ export function saveLocalConfig(config: BugZeroConfig, cwd = process.cwd()): voi
   fs.writeFileSync(configPath, JSON.stringify(merged, null, 2), "utf-8");
 }
 
-function stringList(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "");
+/** The entries of a list that say something; blank ones are left out. */
+function entries(list: string[] | undefined): string[] {
+  return (list ?? []).filter((entry) => entry.trim() !== "");
 }
 
-/** The project's `protect` and `allow` lists. Anything that is not a list of strings is ignored. */
+/** The project's `protect` and `allow` lists. */
 export function getProtectionSettings(cwd = process.cwd()): { protect: string[]; allow: string[] } {
   const config = getLocalConfig(cwd);
-  return { protect: stringList(config.protect), allow: stringList(config.allow) };
+  return { protect: entries(config.protect), allow: entries(config.allow) };
 }
 
 export function getSelectedModel(cwd = process.cwd()): string {

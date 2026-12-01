@@ -724,6 +724,20 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
     });
   });
 
+  describe("a settings file that cannot be used", () => {
+    it("stops the repair before anything is sent or changed", async () => {
+      fs.writeFileSync(path.join(projectDir, ".bugzerorc"), '{ "protect": ["a.txt"], }');
+      scriptedReplies.push(reply("a.txt", "a"));
+
+      await expect(
+        runRepairWorkflow({ cwd: projectDir, logs: "error: a.txt is still broken", maxAttempts: 1 })
+      ).rejects.toThrow("is not valid JSON");
+
+      expect(receivedPrompts).toHaveLength(0);
+      expect(fs.readFileSync(path.join(projectDir, "a.txt"), "utf8")).toBe("state: broken\n");
+    });
+  });
+
   describe("asking for approval before writing", () => {
     type Decision = { approved: true } | { approved: false; note?: string };
     const approver = (...decisions: Decision[]) => {

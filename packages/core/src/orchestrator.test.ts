@@ -782,3 +782,34 @@ describe("custom commands", () => {
     expect(mockRunValidationPipeline).not.toHaveBeenCalled();
   });
 });
+
+describe("a settings file that cannot be used", () => {
+  let projectDir: string;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-broken-config-test-"));
+    fs.writeFileSync(path.join(projectDir, "package.json"), JSON.stringify({ name: "demo" }));
+    fs.writeFileSync(path.join(projectDir, ".bugzerorc"), '{ "protect": ["a.txt"], }');
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  it.each([
+    ["hunt", () => orchestrate({ cwd: projectDir })],
+    ["rescue", () => orchestrateAndFix({ cwd: projectDir })],
+    ["rescue --dry-run", () => orchestrateAndFix({ cwd: projectDir, dryRun: true })],
+    ["rescue --print-prompt", () => orchestrateAndFix({ cwd: projectDir, printPrompt: true })],
+  ])("stops %s before anything runs or is sent", async (_name, run) => {
+    await expect(run()).rejects.toThrow("is not valid JSON");
+
+    for (const mock of [mockRunBuild, mockRunLint, mockRunTests, mockRunValidationPipeline, mockRunRepairWorkflow, mockInvoke]) {
+      expect(mock).not.toHaveBeenCalled();
+    }
+    expect(fs.existsSync(path.join(projectDir, REPORT_FILENAME))).toBe(false);
+  });
+});

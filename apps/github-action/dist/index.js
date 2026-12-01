@@ -111729,29 +111729,61 @@ var require_dist11 = __commonJS({
     var import_fs22 = __toESM2(require("fs"));
     var import_path22 = __toESM2(require("path"));
     var CONFIG_FILENAME = ".bugzerorc";
-    function getLocalConfig(cwd = process.cwd()) {
+    function configError(configPath, problem) {
+      return new Error(`${configPath} ${problem} Fix it, or delete the file to use the default settings.`);
+    }
+    function readConfigText(configPath) {
+      let bytes;
       try {
-        const configPath = import_path22.default.resolve(cwd, CONFIG_FILENAME);
-        if (import_fs22.default.existsSync(configPath)) {
-          const content = import_fs22.default.readFileSync(configPath, "utf-8");
-          return JSON.parse(content);
-        }
-      } catch (e) {
+        bytes = import_fs22.default.readFileSync(configPath);
+      } catch (error) {
+        const { code, message } = error;
+        if (code === "ENOENT" || code === "ENOTDIR") return void 0;
+        throw configError(configPath, `could not be read (${message}).`);
       }
-      return {};
+      const utf16 = bytes[0] === 255 && bytes[1] === 254 || bytes[0] === 254 && bytes[1] === 255;
+      if (utf16) throw configError(configPath, "is saved as UTF-16, which BugZero cannot read. Save it as UTF-8.");
+      const text = bytes.toString("utf-8");
+      return text.charCodeAt(0) === 65279 ? text.slice(1) : text;
+    }
+    function checkTypes(configPath, config) {
+      for (const key of ["protect", "allow"]) {
+        const value = config[key];
+        if (value !== void 0 && !(Array.isArray(value) && value.every((entry) => typeof entry === "string"))) {
+          throw configError(configPath, `has a "${key}" that is not a list of text, such as ["config/prod.json"].`);
+        }
+      }
+      if (config.model !== void 0 && typeof config.model !== "string") {
+        throw configError(configPath, 'has a "model" that is not text.');
+      }
+    }
+    function getLocalConfig(cwd = process.cwd()) {
+      const configPath = import_path22.default.resolve(cwd, CONFIG_FILENAME);
+      const text = readConfigText(configPath);
+      if (text === void 0 || text.trim() === "") return {};
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch (error) {
+        throw configError(configPath, `is not valid JSON (${error.message}).`);
+      }
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        throw configError(configPath, 'must hold a JSON object, such as {"model": "..."}.');
+      }
+      checkTypes(configPath, parsed);
+      return parsed;
     }
     function saveLocalConfig(config, cwd = process.cwd()) {
       const configPath = import_path22.default.resolve(cwd, CONFIG_FILENAME);
       const merged = { ...getLocalConfig(cwd), ...config };
       import_fs22.default.writeFileSync(configPath, JSON.stringify(merged, null, 2), "utf-8");
     }
-    function stringList(value) {
-      if (!Array.isArray(value)) return [];
-      return value.filter((entry) => typeof entry === "string" && entry.trim() !== "");
+    function entries(list) {
+      return (list ?? []).filter((entry) => entry.trim() !== "");
     }
     function getProtectionSettings(cwd = process.cwd()) {
       const config = getLocalConfig(cwd);
-      return { protect: stringList(config.protect), allow: stringList(config.allow) };
+      return { protect: entries(config.protect), allow: entries(config.allow) };
     }
     function getSelectedModel(cwd = process.cwd()) {
       const config = getLocalConfig(cwd);
