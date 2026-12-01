@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.64] - 2026-12-01
+
 ### Security
 
 - **A fix can no longer edit `.bugzerorc`.** That file holds the `protect` and `allow` lists, and until now a
