@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.65] - 2026-12-01
+
 ### Added
 
 - **Your own build, lint and test commands.** `commands` in `.bugzerorc` sets what each step runs, for
