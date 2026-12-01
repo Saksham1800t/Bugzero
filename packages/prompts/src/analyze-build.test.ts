@@ -143,6 +143,10 @@ describe("buildAnalysisPrompt", () => {
     });
   });
 
+  it("tells the model that it cannot change BugZero's settings file", () => {
+    expect(buildAnalysisPrompt("error TS2304", tmpDir)).toContain(".bugzerorc");
+  });
+
   describe("staying inside the project", () => {
     let outsideDir: string;
 

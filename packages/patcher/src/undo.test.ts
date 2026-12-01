@@ -149,6 +149,16 @@ describe("undoChanges", () => {
     expect(read("node_modules/pkg/index.js")).toBe("y");
   });
 
+  it("restores the settings file from a backup an earlier version left, since undo puts your own content back", () => {
+    write(".bugzerorc", '{ "changed": true }');
+    write(".bugzerorc.opspilot.bak", '{ "original": true }');
+
+    const entries = undoChanges(dir);
+
+    expect(entries).toEqual([{ filePath: ".bugzerorc", status: "restored" }]);
+    expect(read(".bugzerorc")).toBe('{ "original": true }');
+  });
+
   it("never writes a protected file, even if a backup for it was planted", () => {
     write(".env", "KEY=real\n");
     write(".env.opspilot.bak", "KEY=planted\n");

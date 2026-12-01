@@ -26253,6 +26253,7 @@ var require_dist = __commonJS({
       DEFAULT_UNREADABLE_PATTERNS: () => DEFAULT_UNREADABLE_PATTERNS,
       MAX_REPLY_TOKENS: () => MAX_REPLY_TOKENS,
       MIN_REPLY_TOKENS: () => MIN_REPLY_TOKENS,
+      SETTINGS_PATTERNS: () => SETTINGS_PATTERNS,
       checkBudget: () => checkBudget,
       countCallTokens: () => countCallTokens,
       createProtectedPathRules: () => createProtectedPathRules,
@@ -26346,6 +26347,7 @@ var require_dist = __commonJS({
       "*.opspilot.bak",
       "*.opspilot.bak.sha"
     ];
+    var SETTINGS_PATTERNS = [".bugzerorc"];
     function normalizePath(relPath) {
       return relPath.replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/^\/+/, "").toLowerCase();
     }
@@ -26390,6 +26392,7 @@ var require_dist = __commonJS({
       const defaults = compileAll(DEFAULT_PROTECTED_PATTERNS);
       const secrets = compileAll(DEFAULT_SECRET_PATTERNS);
       const unreadable = compileAll(DEFAULT_UNREADABLE_PATTERNS);
+      const settingsFiles = compileAll(SETTINGS_PATTERNS);
       const extra = compileAll(settings.protect);
       const allowed = compileAll(settings.allow);
       const blockedUnlessAllowed = (matchers, relPath) => {
@@ -26399,9 +26402,10 @@ var require_dist = __commonJS({
       };
       const blockedOrProtected = (matchers, relPath) => firstMatch(extra, normalizePath(relPath))?.pattern ?? blockedUnlessAllowed(matchers, relPath);
       return {
-        editBlockedBy: (relPath) => blockedOrProtected(defaults, relPath),
+        editBlockedBy: (relPath) => firstMatch(settingsFiles, normalizePath(relPath))?.pattern ?? blockedOrProtected(defaults, relPath),
         secretBlockedBy: (relPath) => blockedUnlessAllowed(secrets, relPath),
-        readBlockedBy: (relPath) => blockedOrProtected(unreadable, relPath)
+        readBlockedBy: (relPath) => blockedOrProtected(unreadable, relPath),
+        restoreBlockedBy: (relPath) => blockedOrProtected(defaults, relPath)
       };
     }
     function toRelative(root, target) {
@@ -111289,7 +111293,7 @@ Reply with ONLY a valid JSON object in this exact shape \u2014 no markdown fence
 Critical rules:
 - "patches" must contain at least one entry. Only include more than one when the fix truly requires editing multiple files \u2014 most fixes need just one.
 - Each "filePath" must be a relative path from the project root (no leading /).
-- Never change secret files (.env and key files), lockfiles, CI workflow files, .git or node_modules. Patches to them are rejected, so fix the problem in another file.
+- Never change secret files (.env and key files), lockfiles, CI workflow files, .bugzerorc, .git or node_modules. Patches to them are rejected, so fix the problem in another file.
 - Each "search" must be an EXACT character-for-character substring of that file's current content.
 - Each "replace" must be syntactically valid code.
 - If two patches target the same file, list them in the order they should be applied, and make sure each "search" reflects the file's content *after* the previous patch in this list has been applied to it.
@@ -112296,7 +112300,7 @@ var require_dist12 = __commonJS({
           entries.push(entry("failed", "The file is outside the project."));
           continue;
         }
-        const blockedBy = (0, import_shared3.projectRelativePaths)(root, target).map((relPath) => protection.editBlockedBy(relPath)).find((pattern) => pattern !== void 0);
+        const blockedBy = (0, import_shared3.projectRelativePaths)(root, target).map((relPath) => protection.restoreBlockedBy(relPath)).find((pattern) => pattern !== void 0);
         if (blockedBy !== void 0) {
           entries.push(entry("protected", `It is protected (it matches "${blockedBy}"), so BugZero does not write to it.`));
           continue;

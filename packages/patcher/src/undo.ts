@@ -94,7 +94,7 @@ export function undoChanges(cwd: string, options: UndoOptions = {}): UndoEntry[]
       continue;
     }
     const blockedBy = projectRelativePaths(root, target)
-      .map((relPath) => protection.editBlockedBy(relPath))
+      .map((relPath) => protection.restoreBlockedBy(relPath))
       .find((pattern) => pattern !== undefined);
     if (blockedBy !== undefined) {
       entries.push(entry("protected", `It is protected (it matches "${blockedBy}"), so BugZero does not write to it.`));

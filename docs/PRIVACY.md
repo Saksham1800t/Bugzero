@@ -101,6 +101,10 @@ the offer made to the model, but not what it will go on to ask for.
 
 ## Limits you should know about
 
+- **The protected-file rules limit what a patch can change, not what your code can do.** BugZero runs your build
+  and tests after changing your source, so code the model wrote runs on your machine with your permissions. A fix
+  can never edit `.bugzerorc`, where those rules live, but this is not a sandbox. Use `--approve` to read each
+  change before it is written, and run BugZero in a container or CI runner for code you do not trust.
 - **BugZero cannot recognise a secret by its content.** A password printed by your build, or a token written
   inside a source file that an error mentions, is sent like any other text. Only the secret *file names* above
   are held back. Review the output of `--print-prompt` if that matters to you.

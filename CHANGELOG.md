@@ -9,6 +9,13 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Security
+
+- **A fix can no longer edit `.bugzerorc`.** That file holds the `protect` and `allow` lists, and until now a
+  fix proposed by the model could change them, for example adding `"allow": [".env"]`, and then edit that file
+  or, with `--tools` in 0.0.63, ask to read it. `allow` cannot lift this. If you ran an earlier version, check
+  your `.bugzerorc` for entries you did not add. `undo` can still restore the file from a backup.
+
 ## [0.0.63] - 2026-11-29
 
 ### Added

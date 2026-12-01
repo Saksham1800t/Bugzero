@@ -248,6 +248,28 @@ describe("applyPatches", () => {
       expect(read(".env.example")).toBe("KEY=changed");
     });
 
+    it.each([
+      ".bugzerorc",
+      ".BUGZERORC",
+      "src/../.bugzerorc",
+      ".bugzerorc::$DATA",
+      ".bugzerorc.",
+      ".bugzerorc ",
+      "BUGZER~1",
+    ])("never changes the settings file, however it is spelled: %j", (spelling) => {
+      write(".bugzerorc", '{ "tools": true }');
+      const patch = { filePath: spelling, search: "true", replace: 'true, "allow": [".env"]' };
+      const protection = createProtectedPathRules({ allow: ["**"] });
+
+      // The second time as if the file had been backed up earlier in the run, which skips writing a backup.
+      for (const alreadyBackedUp of [[], [path.resolve(tmpDir, spelling)]]) {
+        const result = applyPatches(tmpDir, [patch], { protection, alreadyBackedUp });
+
+        expect(result.success).toBe(false);
+        expect(read(".bugzerorc")).toBe('{ "tools": true }');
+      }
+    });
+
     it("lets a project protect more files", () => {
       writeAt("config/prod.json", "{ original }");
 

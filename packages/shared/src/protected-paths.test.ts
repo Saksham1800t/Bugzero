@@ -199,6 +199,37 @@ describe("project settings", () => {
   });
 });
 
+describe("BugZero's own settings file", () => {
+  // It holds the protect and allow lists, so a fix that could edit it could lift its own limits.
+  it.each([".bugzerorc", ".BugZeroRC", "./.bugzerorc", "packages/api/.bugzerorc"])("is never edited: %s", (file) => {
+    expect(createProtectedPathRules().editBlockedBy(file)).toBe(".bugzerorc");
+  });
+
+  it.each([[[".bugzerorc"]], [["*"]], [["**"]], [[".*"]]])("stays protected whatever allow says: %j", (allow) => {
+    expect(createProtectedPathRules({ allow }).editBlockedBy(".bugzerorc")).toBeDefined();
+  });
+
+  it("can still be read, since it holds no secrets", () => {
+    const rules = createProtectedPathRules();
+
+    expect(rules.readBlockedBy(".bugzerorc")).toBeUndefined();
+    expect(rules.secretBlockedBy(".bugzerorc")).toBeUndefined();
+  });
+
+  it("can be put back from its backup, unless the project protects it", () => {
+    expect(createProtectedPathRules().restoreBlockedBy(".bugzerorc")).toBeUndefined();
+    expect(createProtectedPathRules({ protect: [".bugzerorc"] }).restoreBlockedBy(".bugzerorc")).toBe(".bugzerorc");
+  });
+
+  it("changes nothing about restoring other files", () => {
+    const rules = createProtectedPathRules();
+
+    expect(rules.restoreBlockedBy(".env")).toBe(".env");
+    expect(rules.restoreBlockedBy("pnpm-lock.yaml")).toBe("pnpm-lock.yaml");
+    expect(rules.restoreBlockedBy("src/index.ts")).toBeUndefined();
+  });
+});
+
 describe("projectRelativePaths", () => {
   let root: string;
   let outside: string;

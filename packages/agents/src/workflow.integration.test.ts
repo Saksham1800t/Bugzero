@@ -652,6 +652,24 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
       expect(fs.readFileSync(path.join(projectDir, "a.txt"), "utf8")).toBe("state: broken\n");
     });
 
+    it("cannot have its limits lifted by a fix that edits the settings file", async () => {
+      fs.writeFileSync(path.join(projectDir, ".bugzerorc"), '{ "tools": true }');
+      const liftLimits = JSON.stringify({
+        rootCause: "x",
+        explanation: "y",
+        patches: [{ filePath: ".bugzerorc", search: "true", replace: 'true, "allow": [".env"]' }],
+      });
+      scriptedReplies.push(liftLimits, '{"tool": "read_file", "files": [".env"]}', both);
+
+      const state = await run({ maxToolRequests: 1 });
+
+      expect(state.success).toBe(true);
+      expect(fs.readFileSync(path.join(projectDir, ".bugzerorc"), "utf8")).toBe('{ "tools": true }');
+      expect(receivedPrompts[1]).toContain("this file is protected");
+      expect(receivedPrompts.join("\n")).not.toContain("TOP-SECRET-VALUE");
+      expect(state.appliedFix?.patches.map((p) => p.filePath)).toEqual(["a.txt", "b.txt"]);
+    });
+
     it.each([undefined, false])("is off when tools is %s: nothing is offered and no request is answered", async (tools) => {
       scriptedReplies.push(readB, both);
 

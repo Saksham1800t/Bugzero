@@ -261,7 +261,7 @@ Reply with ONLY a valid JSON object in this exact shape — no markdown fences, 
 Critical rules:
 - "patches" must contain at least one entry. Only include more than one when the fix truly requires editing multiple files — most fixes need just one.
 - Each "filePath" must be a relative path from the project root (no leading /).
-- Never change secret files (.env and key files), lockfiles, CI workflow files, .git or node_modules. Patches to them are rejected, so fix the problem in another file.
+- Never change secret files (.env and key files), lockfiles, CI workflow files, .bugzerorc, .git or node_modules. Patches to them are rejected, so fix the problem in another file.
 - Each "search" must be an EXACT character-for-character substring of that file's current content.
 - Each "replace" must be syntactically valid code.
 - If two patches target the same file, list them in the order they should be applied, and make sure each "search" reflects the file's content *after* the previous patch in this list has been applied to it.

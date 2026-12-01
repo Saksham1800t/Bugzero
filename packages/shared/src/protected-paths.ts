@@ -52,6 +52,12 @@ export const DEFAULT_PROTECTED_PATTERNS: readonly string[] = [
   "*.opspilot.bak.sha",
 ];
 
+/**
+ * BugZero's own settings file holds the rules that limit a fix, so a fix never edits it, whatever `allow`
+ * says: otherwise it could lift its own limits.
+ */
+export const SETTINGS_PATTERNS: readonly string[] = [".bugzerorc"];
+
 /** The `protect` and `allow` settings of a project's `.bugzerorc`. */
 export interface ProtectionSettings {
   /** Extra patterns BugZero must never edit. */
@@ -70,6 +76,11 @@ export interface ProtectedPathRules {
    * The project's `protect` patterns count here too.
    */
   readBlockedBy(relPath: string): string | undefined;
+  /**
+   * Like `editBlockedBy`, for putting a file back from its backup (`undo`). That restores what the user had, so
+   * BugZero's settings file may be restored although a fix may never edit it.
+   */
+  restoreBlockedBy(relPath: string): string | undefined;
 }
 
 type Matcher = { pattern: string; test: (normalizedPath: string) => boolean };
@@ -137,6 +148,7 @@ export function createProtectedPathRules(settings: ProtectionSettings = {}): Pro
   const defaults = compileAll(DEFAULT_PROTECTED_PATTERNS);
   const secrets = compileAll(DEFAULT_SECRET_PATTERNS);
   const unreadable = compileAll(DEFAULT_UNREADABLE_PATTERNS);
+  const settingsFiles = compileAll(SETTINGS_PATTERNS);
   const extra = compileAll(settings.protect);
   const allowed = compileAll(settings.allow);
 
@@ -152,9 +164,11 @@ export function createProtectedPathRules(settings: ProtectionSettings = {}): Pro
     firstMatch(extra, normalizePath(relPath))?.pattern ?? blockedUnlessAllowed(matchers, relPath);
 
   return {
-    editBlockedBy: (relPath) => blockedOrProtected(defaults, relPath),
+    editBlockedBy: (relPath) =>
+      firstMatch(settingsFiles, normalizePath(relPath))?.pattern ?? blockedOrProtected(defaults, relPath),
     secretBlockedBy: (relPath) => blockedUnlessAllowed(secrets, relPath),
     readBlockedBy: (relPath) => blockedOrProtected(unreadable, relPath),
+    restoreBlockedBy: (relPath) => blockedOrProtected(defaults, relPath),
   };
 }
 
