@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.66] - 2026-12-01
+
 ### Changed
 
 - **A `.bugzerorc` that cannot be used now stops BugZero** instead of being ignored: invalid JSON, a file saved
