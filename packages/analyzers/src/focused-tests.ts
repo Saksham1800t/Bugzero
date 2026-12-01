@@ -14,6 +14,8 @@ export interface FocusedTestPlan {
   files: string[];
   /** The exact command to run */
   command: string;
+  /** Set when the command comes from `.bugzerorc`, which may name a program installed in the project */
+  localBins?: boolean;
 }
 
 /** Past this many failing files, run everything: a partial run would hide the rest. */
@@ -77,28 +79,33 @@ export function findFailingTestFiles(cwd: string, output: string): string[] {
   return files.length > MAX_FOCUSED_FILES ? [] : files;
 }
 
+const quoted = (files: string[]) => files.map((file) => `"${file}"`).join(" ");
+
 /** How each package manager passes extra arguments on to a script. npm needs `--`; the others pass them as they are. */
-function focusedCommand(manager: PackageManager, files: string[]): string {
-  const args = files.map((file) => `"${file}"`).join(" ");
-  return manager === "npm" ? `npm run test -- ${args}` : `${manager} run test ${args}`;
+function scriptCommand(manager: PackageManager, files: string[]): string {
+  return manager === "npm" ? `npm run test -- ${quoted(files)}` : `${manager} run test ${quoted(files)}`;
 }
 
 /**
- * Works out a re-run of only the test files named in `output`, or null when there is none to do: no `test` script,
- * a runner BugZero does not know how to point at a file, or no failing test file in the output.
+ * Works out a re-run of only the test files named in `output`, or null when there is none to do: no test step,
+ * a runner BugZero does not know how to point at a file, or no failing test file in the output. `command` is the
+ * project's own test command from `.bugzerorc`, if it has one (false when the step is turned off); without it
+ * the `test` script is what runs.
  */
-export function planFocusedTests(cwd: string, output: string): FocusedTestPlan | null {
-  const runner = detectTestRunner(readScriptText(cwd, "test"));
+export function planFocusedTests(cwd: string, output: string, command?: string | false): FocusedTestPlan | null {
+  if (command === false) return null;
+  const runner = detectTestRunner(command ?? readScriptText(cwd, "test"));
   if (runner === null) return null;
 
   const files = findFailingTestFiles(cwd, output);
   if (files.length === 0) return null;
 
-  return { runner, files, command: focusedCommand(detectPackageManager(cwd), files) };
+  if (command !== undefined) return { runner, files, command: `${command} ${quoted(files)}`, localBins: true };
+  return { runner, files, command: scriptCommand(detectPackageManager(cwd), files) };
 }
 
 export function runFocusedTests(plan: FocusedTestPlan, cwd: string, options?: RunCommandOptions): Promise<CommandResult> {
-  return runCommand(plan.command, cwd, options);
+  return runCommand(plan.command, cwd, { ...options, localBins: plan.localBins });
 }
 
 /**

@@ -702,3 +702,83 @@ describe("rescue with tools", () => {
     expect(logged()).not.toContain("Tools on");
   });
 });
+
+describe("custom commands", () => {
+  let projectDir: string;
+  const passed = { success: true, output: "" };
+  const commands = { build: "make", lint: false };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-commands-option-test-"));
+    fs.writeFileSync(path.join(projectDir, "package.json"), JSON.stringify({ name: "demo" }));
+    mockRunValidationPipeline.mockResolvedValue({ success: false, step: "build", output: "error: broken" });
+    mockRunRepairWorkflow.mockResolvedValue({ success: true, attempts: 1, logs: "", promptTokens: 0, completionTokens: 0 });
+    mockInvoke.mockResolvedValue({ content: "AI REPORT", model: "m" });
+    mockRunBuild.mockResolvedValue(passed);
+    mockRunLint.mockResolvedValue({ success: true, output: "", skipped: true, disabled: true });
+    mockRunTests.mockResolvedValue({ success: true, output: "", skipped: true });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  const configure = (config: object) => fs.writeFileSync(path.join(projectDir, ".bugzerorc"), JSON.stringify(config));
+  const logged = () => vi.mocked(console.log).mock.calls.flat().join("\n");
+
+  it("are used for the first check and by the repair", async () => {
+    configure({ commands });
+
+    await orchestrateAndFix({ cwd: projectDir, timeoutSeconds: 5 });
+
+    expect(mockRunValidationPipeline).toHaveBeenCalledWith(projectDir, { timeoutMs: 5000, commands });
+    expect(mockRunRepairWorkflow.mock.calls[0][0].commands).toEqual(commands);
+  });
+
+  it("are used by hunt for each step", async () => {
+    configure({ commands });
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    for (const run of [mockRunBuild, mockRunLint, mockRunTests]) {
+      expect(run).toHaveBeenCalledWith(projectDir, { timeoutMs: undefined, commands });
+    }
+  });
+
+  it.each(["hunt", "rescue"])("are announced by %s", async (command) => {
+    configure({ commands });
+
+    if (command === "hunt") await orchestrate({ cwd: projectDir, aiReport: false });
+    else await orchestrateAndFix({ cwd: projectDir });
+
+    expect(logged()).toContain("Commands from .bugzerorc: build: make | lint: off");
+  });
+
+  it("are not mentioned when there are none", async () => {
+    await orchestrateAndFix({ cwd: projectDir });
+
+    expect(logged()).not.toContain("Commands from .bugzerorc");
+  });
+
+  it("are reported by hunt as turned off, which is not the same as having no script", async () => {
+    configure({ commands });
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    const report = fs.readFileSync(path.join(projectDir, REPORT_FILENAME), "utf-8");
+    expect(report).toContain("**Lint:** ⏭️ Skipped (turned off in .bugzerorc)");
+    expect(report).toContain("**Test:** ⏭️ Skipped (no script defined)");
+  });
+
+  it.each(["hunt", "rescue"])("stop %s before anything runs when they are wrong", async (command) => {
+    configure({ commands: { tests: "jest" } });
+    const run = command === "hunt" ? orchestrate({ cwd: projectDir }) : orchestrateAndFix({ cwd: projectDir });
+
+    await expect(run).rejects.toThrow("is not a step");
+    expect(mockRunBuild).not.toHaveBeenCalled();
+    expect(mockRunValidationPipeline).not.toHaveBeenCalled();
+  });
+});

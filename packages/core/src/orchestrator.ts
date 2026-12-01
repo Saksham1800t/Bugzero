@@ -1,4 +1,11 @@
-import { runBuild, runLint, runTests, parseErrors, runValidationPipeline } from "@opspilot/analyzers";
+import {
+  runBuild,
+  runLint,
+  runTests,
+  parseErrors,
+  runValidationPipeline,
+  type StepCommands,
+} from "@opspilot/analyzers";
 import { previewAnalysisPrompt, runRepairWorkflow } from "@opspilot/agents";
 import {
   checkBudget,
@@ -15,6 +22,7 @@ import { detectFramework } from "./framework-detector";
 import { buildDryRunFallbackReport, buildDryRunMetadata, buildDryRunPrompt } from "./dry-run-report";
 import { getLocalConfig } from "@opspilot/config";
 import {
+  resolveCommands,
   resolveFocusTests,
   resolveMaxAttempts,
   resolveMaxTokens,
@@ -53,7 +61,22 @@ function failureMessage(
   return declined > 0 ? `${base} You declined ${declined} proposed ${plural}.` : base;
 }
 
-function statusLabel(result: { success: boolean; skipped?: boolean }): string {
+/**
+ * The project's own commands, checked and announced, or undefined when `.bugzerorc` sets none. They are read once
+ * per run, so a change to the file while it runs has no effect.
+ */
+function projectCommands(configured: unknown): StepCommands | undefined {
+  const commands = resolveCommands(configured);
+  const listed = (["build", "lint", "test"] as const)
+    .filter((step) => commands[step] !== undefined)
+    .map((step) => `${step}: ${commands[step] === false ? "off" : commands[step]}`);
+  if (listed.length === 0) return undefined;
+  console.log(`[BugZero] Commands from .bugzerorc: ${listed.join(" | ")}`);
+  return commands;
+}
+
+function statusLabel(result: { success: boolean; skipped?: boolean; disabled?: boolean }): string {
+  if (result.disabled) return "⏭️ Skipped (turned off in .bugzerorc)";
   if (result.skipped) return "⏭️ Skipped (no script defined)";
   return result.success ? "✅ Passed" : "❌ Failed";
 }
@@ -105,10 +128,12 @@ export async function orchestrate(options: OrchestrateOptions = {}) {
   const cwd = options.cwd ?? process.cwd();
   assertNodeProject(cwd);
   const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
+  const commands = projectCommands(getLocalConfig(cwd).commands);
+  const stepOptions = { timeoutMs, commands };
   const [build, lint, test] = await Promise.all([
-    runBuild(cwd, { timeoutMs }),
-    runLint(cwd, { timeoutMs }),
-    runTests(cwd, { timeoutMs }),
+    runBuild(cwd, stepOptions),
+    runLint(cwd, stepOptions),
+    runTests(cwd, stepOptions),
   ]);
 
   await writeReport(cwd, "hunt", {
@@ -140,6 +165,7 @@ export async function orchestrateAndFix(
   const maxTokens = resolveMaxTokens(options.maxTokens, config.maxTokens);
   const tools = resolveTools(options.tools, config.tools);
   const maxToolRequests = resolveMaxToolRequests(options.maxToolRequests, config.maxToolRequests);
+  const commands = projectCommands(config.commands);
   /** Said once it is clear a fix will be asked for (or previewed), since it changes what can be sent. */
   const announceTools = () => {
     if (tools) {
@@ -153,7 +179,7 @@ export async function orchestrateAndFix(
 
   // ── Step 1: Initial validation run ──────────────────────────────────────
   console.log(`[BugZero] Running validation pipeline in: ${cwd}`);
-  const pipelineResult = await runValidationPipeline(cwd, { timeoutMs });
+  const pipelineResult = await runValidationPipeline(cwd, { timeoutMs, commands });
 
   if (pipelineResult.success) {
     console.log("[BugZero] Validation already passing — nothing to fix.");
@@ -219,6 +245,7 @@ export async function orchestrateAndFix(
     maxTokens,
     tools,
     maxToolRequests,
+    commands,
     initialStep: pipelineResult.step,
   });
 

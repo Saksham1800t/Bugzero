@@ -26517,6 +26517,7 @@ var require_dist2 = __commonJS({
       runFocusedTests: () => runFocusedTests,
       runLint: () => runLint,
       runScript: () => runScript,
+      runStep: () => runStep,
       runTests: () => runTests,
       runValidationPipeline: () => runValidationPipeline,
       usableFocusedResult: () => usableFocusedResult
@@ -26576,6 +26577,8 @@ var require_dist2 = __commonJS({
         shell: true,
         cwd: cwd ?? process.cwd(),
         all: true,
+        preferLocal: options.localBins === true,
+        localDir: cwd ?? process.cwd(),
         env: {
           ...process.env,
           CI: "true"
@@ -26639,15 +26642,21 @@ var require_dist2 = __commonJS({
         return void 0;
       }
     }
+    async function runStep(step, cwd, options) {
+      const command = options?.commands?.[step];
+      if (command === false) return { success: true, output: "", skipped: true, disabled: true };
+      if (command !== void 0) return runCommand(command, cwd, { ...options, localBins: true });
+      return runScript(step, cwd, options);
+    }
     async function runScript(script, cwd, options) {
       if (!readScripts(cwd).includes(script)) {
         return { success: true, output: "", skipped: true };
       }
       return runCommand(getRunScriptCommand(detectPackageManager2(cwd), script), cwd, options);
     }
-    var runBuild = (cwd, options) => runScript("build", cwd, options);
-    var runLint = (cwd, options) => runScript("lint", cwd, options);
-    var runTests = (cwd, options) => runScript("test", cwd, options);
+    var runBuild = (cwd, options) => runStep("build", cwd, options);
+    var runLint = (cwd, options) => runStep("lint", cwd, options);
+    var runTests = (cwd, options) => runStep("test", cwd, options);
     var TS_ERROR_RE = /^(.+)\((\d+),(\d+)\):\s+error\s+TS\d+:\s+(.+)$/gm;
     var ESLINT_ERROR_RE = /^\s+(\d+):(\d+)\s+error\s+(.+)$/gm;
     var JEST_FAIL_RE = /● (.+)/g;
@@ -26707,20 +26716,29 @@ var require_dist2 = __commonJS({
       const targetCwd = cwd ?? process.cwd();
       const scripts = readScripts(targetCwd);
       let ranAnyStep = false;
+      let turnedOff = false;
       for (const { step, label, run: run2 } of STEPS) {
-        if (!scripts.includes(step)) {
+        const command = options?.commands?.[step];
+        if (command === false) {
+          turnedOff = true;
+          console.log(`[BugZero] Skipping ${label}: turned off in .bugzerorc.`);
+          continue;
+        }
+        if (command === void 0 && !scripts.includes(step)) {
           console.log(`[BugZero] Skipping ${label}: no "${step}" script in package.json.`);
           continue;
         }
         ranAnyStep = true;
-        console.log(`[BugZero] Running ${label}...`);
+        console.log(command === void 0 ? `[BugZero] Running ${label}...` : `[BugZero] Running ${label}: ${command}`);
         const result = await run2(targetCwd, options);
         if (!result.success) {
           return { success: false, step, output: result.output };
         }
       }
       if (!ranAnyStep) {
-        console.warn(`[BugZero] No build, lint, or test scripts found in package.json \u2014 nothing to validate.`);
+        console.warn(
+          turnedOff ? "[BugZero] Every step is turned off or has no script \u2014 nothing to validate." : "[BugZero] No build, lint, or test scripts found in package.json \u2014 nothing to validate."
+        );
       }
       return { success: true, step: "none", output: "" };
     }
@@ -26760,19 +26778,21 @@ var require_dist2 = __commonJS({
       }
       return files.length > MAX_FOCUSED_FILES ? [] : files;
     }
-    function focusedCommand(manager, files) {
-      const args = files.map((file) => `"${file}"`).join(" ");
-      return manager === "npm" ? `npm run test -- ${args}` : `${manager} run test ${args}`;
+    var quoted = (files) => files.map((file) => `"${file}"`).join(" ");
+    function scriptCommand(manager, files) {
+      return manager === "npm" ? `npm run test -- ${quoted(files)}` : `${manager} run test ${quoted(files)}`;
     }
-    function planFocusedTests(cwd, output) {
-      const runner = detectTestRunner(readScriptText(cwd, "test"));
+    function planFocusedTests(cwd, output, command) {
+      if (command === false) return null;
+      const runner = detectTestRunner(command ?? readScriptText(cwd, "test"));
       if (runner === null) return null;
       const files = findFailingTestFiles(cwd, output);
       if (files.length === 0) return null;
-      return { runner, files, command: focusedCommand(detectPackageManager2(cwd), files) };
+      if (command !== void 0) return { runner, files, command: `${command} ${quoted(files)}`, localBins: true };
+      return { runner, files, command: scriptCommand(detectPackageManager2(cwd), files) };
     }
     function runFocusedTests(plan, cwd, options) {
-      return runCommand(plan.command, cwd, options);
+      return runCommand(plan.command, cwd, { ...options, localBins: plan.localBins });
     }
     function usableFocusedResult(cwd, result) {
       if (result.success) return false;
@@ -112518,6 +112538,11 @@ var require_dist13 = __commonJS({
         reducer: (_, value) => value ?? 3,
         default: () => 3
       }),
+      /** The project's own build, lint and test commands (undefined = its package.json scripts) */
+      commands: (0, import_langgraph.Annotation)({
+        reducer: (_, value) => value,
+        default: () => void 0
+      }),
       /** Per-command timeout in milliseconds for validation steps (undefined = no limit) */
       timeoutMs: (0, import_langgraph.Annotation)({
         reducer: (_, value) => value,
@@ -113059,7 +113084,7 @@ Any other files from that same suggestion were rolled back to keep the change at
     async function validate2(state) {
       const options = { timeoutMs: state.timeoutMs };
       if (state.focusTests !== false && state.progress?.last.step === "test") {
-        const plan = (0, import_analyzers2.planFocusedTests)(state.cwd, state.logs);
+        const plan = (0, import_analyzers2.planFocusedTests)(state.cwd, state.logs, state.commands?.test);
         if (plan) {
           console.log(
             `[BugZero] Re-running only the failing test file${plan.files.length === 1 ? "" : "s"}: ${plan.files.join(", ")} (the full pipeline runs once they pass)\u2026`
@@ -113073,7 +113098,7 @@ Any other files from that same suggestion were rolled back to keep the change at
           );
         }
       }
-      return (0, import_analyzers2.runValidationPipeline)(state.cwd, options);
+      return (0, import_analyzers2.runValidationPipeline)(state.cwd, { ...options, commands: state.commands });
     }
     async function verifyNode(state) {
       if (state.patchFailed) {
@@ -113386,6 +113411,28 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       }
       return value;
     }
+    var STEP_NAMES = ["build", "lint", "test"];
+    function resolveCommands(configured) {
+      if (configured === void 0) return {};
+      if (typeof configured !== "object" || configured === null || Array.isArray(configured)) {
+        throw new Error(
+          'commands in .bugzerorc must be an object such as {"build": "tsc -p .", "lint": false}, with any of build, lint and test.'
+        );
+      }
+      const commands = {};
+      for (const [step, command] of Object.entries(configured)) {
+        if (!STEP_NAMES.includes(step)) {
+          throw new Error(`commands in .bugzerorc: "${step}" is not a step. Use build, lint or test.`);
+        }
+        if (command !== false && (typeof command !== "string" || command.trim() === "")) {
+          throw new Error(
+            `commands.${step} in .bugzerorc must be a command to run, or false to skip the step (received ${JSON.stringify(command)}).`
+          );
+        }
+        commands[step] = command;
+      }
+      return commands;
+    }
     var import_fs22 = __toESM2(require("fs"));
     var import_path22 = __toESM2(require("path"));
     function assertNodeProject(cwd) {
@@ -113407,7 +113454,15 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       const base = stoppedAfter !== void 0 ? `Stopped early: ${stoppedAfter} attempt${stoppedAfter === 1 ? "" : "s"} in a row made no progress (the errors did not get fewer and no later step was reached), so the remaining attempts were not used. Try a different model with 'bugzero vibe', or use --patience 0 to keep going regardless.` : `Max attempts (${maxAttempts}) reached without a successful build.`;
       return declined > 0 ? `${base} You declined ${declined} proposed ${plural}.` : base;
     }
+    function projectCommands(configured) {
+      const commands = resolveCommands(configured);
+      const listed = ["build", "lint", "test"].filter((step) => commands[step] !== void 0).map((step) => `${step}: ${commands[step] === false ? "off" : commands[step]}`);
+      if (listed.length === 0) return void 0;
+      console.log(`[BugZero] Commands from .bugzerorc: ${listed.join(" | ")}`);
+      return commands;
+    }
     function statusLabel(result) {
+      if (result.disabled) return "\u23ED\uFE0F Skipped (turned off in .bugzerorc)";
       if (result.skipped) return "\u23ED\uFE0F Skipped (no script defined)";
       return result.success ? "\u2705 Passed" : "\u274C Failed";
     }
@@ -113415,10 +113470,12 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       const cwd = options.cwd ?? process.cwd();
       assertNodeProject(cwd);
       const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
+      const commands = projectCommands((0, import_config.getLocalConfig)(cwd).commands);
+      const stepOptions = { timeoutMs, commands };
       const [build, lint, test] = await Promise.all([
-        (0, import_analyzers.runBuild)(cwd, { timeoutMs }),
-        (0, import_analyzers.runLint)(cwd, { timeoutMs }),
-        (0, import_analyzers.runTests)(cwd, { timeoutMs })
+        (0, import_analyzers.runBuild)(cwd, stepOptions),
+        (0, import_analyzers.runLint)(cwd, stepOptions),
+        (0, import_analyzers.runTests)(cwd, stepOptions)
       ]);
       await writeReport(cwd, "hunt", {
         success: build.success && lint.success && test.success,
@@ -113440,6 +113497,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       const maxTokens = resolveMaxTokens(options.maxTokens, config.maxTokens);
       const tools = resolveTools(options.tools, config.tools);
       const maxToolRequests = resolveMaxToolRequests(options.maxToolRequests, config.maxToolRequests);
+      const commands = projectCommands(config.commands);
       const announceTools = () => {
         if (tools) {
           console.log(
@@ -113450,7 +113508,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         }
       };
       console.log(`[BugZero] Running validation pipeline in: ${cwd}`);
-      const pipelineResult = await (0, import_analyzers.runValidationPipeline)(cwd, { timeoutMs });
+      const pipelineResult = await (0, import_analyzers.runValidationPipeline)(cwd, { timeoutMs, commands });
       if (pipelineResult.success) {
         console.log("[BugZero] Validation already passing \u2014 nothing to fix.");
         if (options.printPrompt) {
@@ -113509,6 +113567,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         maxTokens,
         tools,
         maxToolRequests,
+        commands,
         initialStep: pipelineResult.step
       });
       const result = {

@@ -1,3 +1,5 @@
+import type { StepCommands, StepName } from "@opspilot/analyzers";
+
 export const DEFAULT_MAX_ATTEMPTS = 3;
 
 /**
@@ -104,4 +106,34 @@ export function resolveMaxToolRequests(flag: number | undefined, configured: unk
     throw new Error(`${source} must be a whole number from 1 to ${HIGHEST_MAX_TOOL_REQUESTS} (received ${JSON.stringify(value) ?? String(value)}).`);
   }
   return value;
+}
+
+const STEP_NAMES: readonly string[] = ["build", "lint", "test"];
+
+/**
+ * The project's own commands from `commands` in `.bugzerorc`: for any of build, lint and test, a command to run
+ * or false to skip the step. Steps not listed run their package.json script. Anything else is rejected, so a
+ * mistyped step or value cannot silently leave the usual script running.
+ */
+export function resolveCommands(configured: unknown): StepCommands {
+  if (configured === undefined) return {};
+  if (typeof configured !== "object" || configured === null || Array.isArray(configured)) {
+    throw new Error(
+      'commands in .bugzerorc must be an object such as {"build": "tsc -p .", "lint": false}, with any of build, lint and test.'
+    );
+  }
+
+  const commands: StepCommands = {};
+  for (const [step, command] of Object.entries(configured)) {
+    if (!STEP_NAMES.includes(step)) {
+      throw new Error(`commands in .bugzerorc: "${step}" is not a step. Use build, lint or test.`);
+    }
+    if (command !== false && (typeof command !== "string" || command.trim() === "")) {
+      throw new Error(
+        `commands.${step} in .bugzerorc must be a command to run, or false to skip the step (received ${JSON.stringify(command)}).`
+      );
+    }
+    commands[step as StepName] = command;
+  }
+  return commands;
 }

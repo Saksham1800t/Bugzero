@@ -1,4 +1,3 @@
-import type { RunCommandOptions } from "./run-command";
-import { runScript } from "./scripts";
+import { runStep, type StepOptions } from "./scripts";
 
-export const runLint = (cwd?: string, options?: RunCommandOptions) => runScript("lint", cwd, options);
+export const runLint = (cwd?: string, options?: StepOptions) => runStep("lint", cwd, options);

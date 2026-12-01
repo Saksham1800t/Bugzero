@@ -29,6 +29,25 @@ export function readScriptText(cwd: string, name: string): string | undefined {
   }
 }
 
+/** The three checks BugZero runs, in order. */
+export type StepName = "build" | "lint" | "test";
+
+/** A project's own commands from `.bugzerorc`: a command to run for a step, or false to skip the step. */
+export type StepCommands = Partial<Record<StepName, string | false>>;
+
+export interface StepOptions extends RunCommandOptions {
+  /** Steps not listed here run the package.json script of the same name */
+  commands?: StepCommands;
+}
+
+/** Runs one step: the project's own command for it when there is one, else its package.json script. */
+export async function runStep(step: StepName, cwd?: string, options?: StepOptions): Promise<CommandResult> {
+  const command = options?.commands?.[step];
+  if (command === false) return { success: true, output: "", skipped: true, disabled: true };
+  if (command !== undefined) return runCommand(command, cwd, { ...options, localBins: true });
+  return runScript(step, cwd, options);
+}
+
 /**
  * Runs a package.json script with the project's package manager. If the
  * project doesn't define the script, the step is reported as skipped

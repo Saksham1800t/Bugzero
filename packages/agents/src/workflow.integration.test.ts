@@ -688,6 +688,42 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
     });
   });
 
+  describe("using the project's own commands", () => {
+    it("verifies each fix with them instead of the package.json scripts", async () => {
+      // The script would pass at once; only the custom command notices that the files are broken.
+      fs.writeFileSync(path.join(projectDir, "package.json"), JSON.stringify({ name: "demo", scripts: { build: "node -v" } }));
+      scriptedReplies.push(reply("a.txt", "a"), reply("b.txt", "b"));
+
+      const state = await runRepairWorkflow({
+        cwd: projectDir,
+        logs: "error: a.txt is still broken",
+        maxAttempts: 3,
+        commands: { build: "node check.js" },
+      });
+
+      expect(state.success).toBe(true);
+      expect(state.attempts).toBe(2);
+      expect(receivedPrompts[1]).toContain("b.txt is still broken");
+    });
+
+    it("keeps the commands it started with, even if the settings file changes during the run", async () => {
+      fs.writeFileSync(
+        path.join(projectDir, ".bugzerorc"),
+        JSON.stringify({ commands: { build: "node -v" } })
+      );
+      scriptedReplies.push(reply("a.txt", "a"), reply("b.txt", "b"));
+
+      const state = await runRepairWorkflow({
+        cwd: projectDir,
+        logs: "error: a.txt is still broken",
+        maxAttempts: 3,
+        commands: { build: "node check.js" },
+      });
+
+      expect(state.attempts).toBe(2);
+    });
+  });
+
   describe("asking for approval before writing", () => {
     type Decision = { approved: true } | { approved: false; note?: string };
     const approver = (...decisions: Decision[]) => {

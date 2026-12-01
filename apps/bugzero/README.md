@@ -110,7 +110,7 @@ bugzero rescue
 
 - **Framework detection.** Identifies Next.js, NestJS, Vite, Remix, Astro, SvelteKit, Nuxt, Angular, Create React App, or a plain TypeScript project from its config files and dependencies, and shows the result in the run banner.
 - **Package manager detection.** Runs build, lint, and test with the tool your project actually uses — npm, pnpm, yarn, or bun. It checks the `packageManager` field in `package.json` first, then `pnpm-workspace.yaml` or a lockfile, and falls back to npm.
-- **Script-aware validation.** Only runs the build, lint, and test scripts your `package.json` actually defines. A missing script is reported as skipped rather than failed, so a project without a `lint` script no longer shows a false lint failure. Pointing `--path` at a directory with no `package.json` stops immediately with a clear error.
+- **Script-aware validation.** Only runs the build, lint, and test scripts your `package.json` actually defines. A missing script is reported as skipped rather than failed, so a project without a `lint` script no longer shows a false lint failure. You can also give any step [your own command](#your-own-commands). Pointing `--path` at a directory with no `package.json` stops immediately with a clear error.
 - **Error parsing.** Recognizes TypeScript compiler errors (file, line, column, message), ESLint errors, and Jest failures to classify what broke and how many errors were found. Output in any other format is still passed to the model as raw logs.
 
 ### Integrations and output
@@ -318,7 +318,7 @@ The full list, with sizes and limits, is in [docs/PRIVACY.md](https://github.com
 
 ## Configuration
 
-BugZero reads a `.bugzerorc` JSON file in your target project directory to pick up model preferences and file protection:
+BugZero reads a `.bugzerorc` JSON file in your target project directory to pick up model preferences, file protection and other settings:
 
 ```json
 {
@@ -343,10 +343,33 @@ BugZero reads a `.bugzerorc` JSON file in your target project directory to pick 
 | `maxTokens` | The most AI tokens a `rescue` run may use, the report included. Not set or `0` means no limit. `--max-tokens` overrides it. |
 | `tools` | Set to `true` to let the model ask to read and search project files during `rescue`, which sends more of your code. Default `false`. `--tools` and `--no-tools` override it. |
 | `maxToolRequests` | With tools, the most requests per fix attempt, from 1 to 20. Default 3. `--max-tool-requests` overrides it. |
+| `commands` | Your own build, lint and test commands (see [Your own commands](#your-own-commands)). |
 
 Patterns are relative to the project and ignore case. `*` matches within a folder, `**` matches across folders, `?` matches one character, and a trailing `/` means a folder and everything in it. A pattern with no `/` matches that name at any depth, so `.env.*` also covers `apps/web/.env.local`; a pattern with a `/` is anchored to the project root. All keys are optional.
 
 `bugzero vibe` creates the file if it is missing and only changes `model`, so your other settings are kept.
+
+### Your own commands
+
+To run something other than your `package.json` scripts, add `commands`:
+
+```json
+{
+  "commands": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": false,
+    "test": "vitest run"
+  }
+}
+```
+
+- Each of `build`, `lint` and `test` takes a command to run, or `false` to skip that step. A step you do not list runs the script of the same name, as before.
+- A command runs in your shell from the project folder, finds programs in `node_modules/.bin` as a script would, and is subject to `--timeout`. `hunt`, `rescue` and the GitHub Action all use it.
+- Re-running only the failing test files still works when the `test` command is a single plain Jest or Vitest command such as `vitest run`. With any other command the full pipeline runs.
+- The settings are read once, when a run starts. A step name or value BugZero does not understand stops the run before anything is executed.
+- The project still needs a `package.json`.
+
+These commands run on your machine exactly as written, so, as with `package.json` scripts, only run BugZero on projects you trust.
 
 ---
 

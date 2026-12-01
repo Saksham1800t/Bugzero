@@ -1,4 +1,5 @@
 import { Annotation } from "@langchain/langgraph";
+import type { StepCommands } from "@opspilot/analyzers";
 import type { AIFixSuggestion, ApprovalHandler } from "@opspilot/shared";
 import type { ProgressTracker } from "./progress";
 
@@ -142,6 +143,11 @@ export const GraphState = Annotation.Root({
   maxToolRequests: Annotation<number>({
     reducer: (_, value) => value ?? 3,
     default: () => 3,
+  }),
+  /** The project's own build, lint and test commands (undefined = its package.json scripts) */
+  commands: Annotation<StepCommands | undefined>({
+    reducer: (_, value) => value,
+    default: () => undefined,
   }),
   /** Per-command timeout in milliseconds for validation steps (undefined = no limit) */
   timeoutMs: Annotation<number | undefined>({

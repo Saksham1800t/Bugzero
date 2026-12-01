@@ -10,6 +10,7 @@ import {
   runValidationPipeline,
   usableFocusedResult,
   type PipelineResult,
+  type StepCommands,
 } from "@opspilot/analyzers";
 import { describeSnapshot, recordAttempt, snapshotOf, startTracking, type PipelineStep } from "./progress";
 import { runToolConversation } from "./tools/conversation";
@@ -202,7 +203,7 @@ async function validate(state: typeof GraphState.State): Promise<PipelineResult>
   const options = { timeoutMs: state.timeoutMs };
 
   if (state.focusTests !== false && state.progress?.last.step === "test") {
-    const plan = planFocusedTests(state.cwd, state.logs);
+    const plan = planFocusedTests(state.cwd, state.logs, state.commands?.test);
     if (plan) {
       console.log(
         `[BugZero] Re-running only the failing test file${plan.files.length === 1 ? "" : "s"}: ${plan.files.join(", ")} (the full pipeline runs once they pass)…`
@@ -219,7 +220,7 @@ async function validate(state: typeof GraphState.State): Promise<PipelineResult>
     }
   }
 
-  return runValidationPipeline(state.cwd, options);
+  return runValidationPipeline(state.cwd, { ...options, commands: state.commands });
 }
 
 // ── Node: re-run the pipeline to verify the fix worked ───────────────────
@@ -314,6 +315,8 @@ export interface RepairInput {
   tools?: boolean;
   /** With `tools`, the most such requests in each attempt (default 3) */
   maxToolRequests?: number;
+  /** The project's own build, lint and test commands; steps not listed run their package.json script */
+  commands?: StepCommands;
   /** Which step the starting failure came from; lets the very first attempt be compared with it */
   initialStep?: PipelineStep;
 }

@@ -9,6 +9,14 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Your own build, lint and test commands.** `commands` in `.bugzerorc` sets what each step runs, for
+  example `{"commands": {"build": "tsc -p .", "lint": false}}`: a command replaces the script, `false` skips
+  the step, and unlisted steps run `package.json` scripts as before. Programs in `node_modules/.bin` are
+  found, `--timeout` applies, and failing test files are still re-run alone for a plain Jest or Vitest
+  command. A mistake in `commands` stops the run before anything is executed.
+
 ## [0.0.64] - 2026-12-01
 
 ### Security

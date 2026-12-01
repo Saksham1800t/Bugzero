@@ -90,8 +90,10 @@ program
       const { build, lint, test } = await orchestrate({ cwd, timeoutSeconds, aiReport: opts.aiReport });
 
       console.log("── Pipeline Summary ───────────────────────────");
-      const label = (r: { success: boolean; skipped?: boolean }) =>
-        r.skipped ? "⏭️  Skipped (no script)" : r.success ? "✅ Passed" : "❌ Failed (see report)";
+      const label = (r: { success: boolean; skipped?: boolean; disabled?: boolean }) => {
+        if (r.skipped) return r.disabled ? "⏭️  Skipped (turned off in .bugzerorc)" : "⏭️  Skipped (no script)";
+        return r.success ? "✅ Passed" : "❌ Failed (see report)";
+      };
       console.log(`   Build: ${label(build)}`);
       console.log(`   Lint:  ${label(lint)}`);
       console.log(`   Tests: ${label(test)}`);

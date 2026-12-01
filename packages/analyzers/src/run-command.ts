@@ -3,8 +3,10 @@ import { killProcessTree } from "./kill-tree";
 export interface CommandResult {
   success: boolean;
   output: string;
-  /** True when the step was not run because the project doesn't define that script. */
+  /** True when the step was not run: the project defines no script for it, or turned it off. */
   skipped?: boolean;
+  /** With `skipped`: the step was turned off in `.bugzerorc` */
+  disabled?: boolean;
   /** True when the command was stopped because it exceeded the configured timeout. */
   timedOut?: boolean;
 }
@@ -12,6 +14,8 @@ export interface CommandResult {
 export interface RunCommandOptions {
   /** Stop the command (and everything it spawned) if it runs longer than this many milliseconds. */
   timeoutMs?: number;
+  /** Also look for programs in the project's `node_modules/.bin`, as a package.json script would. */
+  localBins?: boolean;
 }
 
 /** After the kill, how long to wait for the process to actually exit before giving up on it. */
@@ -29,6 +33,8 @@ export async function runCommand(
     shell: true,
     cwd: cwd ?? process.cwd(),
     all: true,
+    preferLocal: options.localBins === true,
+    localDir: cwd ?? process.cwd(),
     env: {
       ...process.env,
       CI: "true",

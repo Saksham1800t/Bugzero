@@ -3,6 +3,7 @@ import {
   DEFAULT_MAX_ATTEMPTS,
   DEFAULT_MAX_TOOL_REQUESTS,
   DEFAULT_PATIENCE,
+  resolveCommands,
   resolveFocusTests,
   resolveMaxAttempts,
   resolveMaxTokens,
@@ -205,5 +206,32 @@ describe("resolveMaxToolRequests", () => {
 
   it.each([[0], ["3"], [null], [100]])("rejects %j in .bugzerorc, naming the file", (value) => {
     expect(() => resolveMaxToolRequests(undefined, value)).toThrow("maxToolRequests in .bugzerorc");
+  });
+});
+
+describe("resolveCommands", () => {
+  it("overrides nothing when not set", () => {
+    expect(resolveCommands(undefined)).toEqual({});
+    expect(resolveCommands({})).toEqual({});
+  });
+
+  it("takes a command, or false to turn a step off, for any of the three steps", () => {
+    expect(resolveCommands({ build: "tsc -p .", lint: false, test: "vitest run" })).toEqual({
+      build: "tsc -p .",
+      lint: false,
+      test: "vitest run",
+    });
+  });
+
+  it.each([["tsc"], [["tsc"]], [null], [true], [3]])("rejects %j in place of the object", (value) => {
+    expect(() => resolveCommands(value)).toThrow("commands in .bugzerorc must be an object");
+  });
+
+  it.each(["tests", "Build", "typecheck"])("rejects the unknown step %s, so a typo is not silently ignored", (step) => {
+    expect(() => resolveCommands({ [step]: "x" })).toThrow(`"${step}" is not a step`);
+  });
+
+  it.each([[""], ["   "], [true], [null], [5], [["tsc"]], [{}]])("rejects %j as a command", (value) => {
+    expect(() => resolveCommands({ build: value })).toThrow("commands.build in .bugzerorc must be a command");
   });
 });
