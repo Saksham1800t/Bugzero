@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.67] - 2026-12-05
+
 ### Added
 
 - **Projects without a `package.json`.** A folder is now accepted when `.bugzerorc` gives at least one build,
