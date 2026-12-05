@@ -4,6 +4,7 @@ import {
   runTests,
   parseErrors,
   runValidationPipeline,
+  defaultPythonCommands,
   type StepCommands,
 } from "@opspilot/analyzers";
 import { previewAnalysisPrompt, runRepairWorkflow } from "@opspilot/agents";
@@ -61,22 +62,42 @@ function failureMessage(
   return declined > 0 ? `${base} You declined ${declined} proposed ${plural}.` : base;
 }
 
+/** The commands a run uses in place of package.json scripts, and where each came from. */
+interface ProjectCommands {
+  /** Both together, the project's own winning; undefined when there are none */
+  commands: StepCommands | undefined;
+  /** From `.bugzerorc` */
+  own: StepCommands;
+  /** BugZero's, for a kind of project it knows, for the steps `.bugzerorc` says nothing about */
+  defaults: StepCommands;
+}
+
 /**
- * The project's own commands from `.bugzerorc`, checked, or undefined when it sets none. They are read once per
- * run, so a change to the file while it runs has no effect.
+ * The project's commands: its own from `.bugzerorc`, checked, over the ones BugZero knows for its kind of project.
+ * They are read once per run, so a change to the file while it runs has no effect.
  */
-function projectCommands(configured: unknown): StepCommands | undefined {
-  const commands = resolveCommands(configured);
-  return Object.keys(commands).length === 0 ? undefined : commands;
+function projectCommands(cwd: string, configured: unknown): ProjectCommands {
+  const own = resolveCommands(configured);
+  // Only the test step has a default, so there is nothing to look for when the project sets it.
+  const defaults = own.test === undefined ? (defaultPythonCommands(cwd) ?? {}) : {};
+  const all = { ...defaults, ...own };
+  return { commands: Object.keys(all).length === 0 ? undefined : all, own, defaults };
 }
 
 /** Tells the person which commands replace the usual scripts. */
-function announceCommands(commands: StepCommands | undefined): void {
-  if (commands === undefined) return;
-  const listed = (["build", "lint", "test"] as const)
-    .filter((step) => commands[step] !== undefined)
-    .map((step) => `${step}: ${commands[step] === false ? "off" : commands[step]}`);
-  console.log(`[BugZero] Commands from .bugzerorc: ${listed.join(" | ")}`);
+function announceCommands({ own, defaults }: ProjectCommands): void {
+  const steps = ["build", "lint", "test"] as const;
+  const listed = steps
+    .filter((step) => own[step] !== undefined)
+    .map((step) => `${step}: ${own[step] === false ? "off" : own[step]}`);
+  if (listed.length > 0) console.log(`[BugZero] Commands from .bugzerorc: ${listed.join(" | ")}`);
+
+  for (const step of steps) {
+    if (own[step] !== undefined || defaults[step] === undefined) continue;
+    console.log(
+      `[BugZero] Python project: running ${step === "test" ? "tests" : step} with ${defaults[step]} (a default; set "commands" in .bugzerorc to change it).`
+    );
+  }
 }
 
 function statusLabel(result: { success: boolean; skipped?: boolean; disabled?: boolean; noCommand?: boolean }): string {
@@ -132,10 +153,10 @@ export interface OrchestrateOptions {
 export async function orchestrate(options: OrchestrateOptions = {}) {
   const cwd = options.cwd ?? process.cwd();
   const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
-  const commands = projectCommands(getLocalConfig(cwd).commands);
-  assertProject(cwd, commands);
-  announceCommands(commands);
-  const stepOptions = { timeoutMs, commands };
+  const project = projectCommands(cwd, getLocalConfig(cwd).commands);
+  assertProject(cwd, project.commands);
+  announceCommands(project);
+  const stepOptions = { timeoutMs, commands: project.commands };
   const [build, lint, test] = await Promise.all([
     runBuild(cwd, stepOptions),
     runLint(cwd, stepOptions),
@@ -170,9 +191,10 @@ export async function orchestrateAndFix(
   const maxTokens = resolveMaxTokens(options.maxTokens, config.maxTokens);
   const tools = resolveTools(options.tools, config.tools);
   const maxToolRequests = resolveMaxToolRequests(options.maxToolRequests, config.maxToolRequests);
-  const commands = projectCommands(config.commands);
+  const project = projectCommands(cwd, config.commands);
+  const commands = project.commands;
   assertProject(cwd, commands);
-  announceCommands(commands);
+  announceCommands(project);
   /** Said once it is clear a fix will be asked for (or previewed), since it changes what can be sent. */
   const announceTools = () => {
     if (tools) {

@@ -111,7 +111,7 @@ bugzero rescue
 - **Framework detection.** Identifies Next.js, NestJS, Vite, Remix, Astro, SvelteKit, Nuxt, Angular, Create React App, or a plain TypeScript project from its config files and dependencies, and shows the result in the run banner.
 - **Package manager detection.** Runs build, lint, and test with the tool your project actually uses — npm, pnpm, yarn, or bun. It checks the `packageManager` field in `package.json` first, then `pnpm-workspace.yaml` or a lockfile, and falls back to npm.
 - **Script-aware validation.** Only runs the build, lint, and test scripts your `package.json` actually defines. A missing script is reported as skipped rather than failed, so a project without a `lint` script no longer shows a false lint failure. You can also give any step [your own command](#your-own-commands). Pointing `--path` at a directory with no `package.json` stops immediately with a clear error, unless `.bugzerorc` gives it [a command to run](#your-own-commands).
-- **Error parsing.** Recognizes TypeScript compiler errors (file, line, column, message), ESLint errors, and Jest failures to classify what broke and how many errors were found. Output in any other format is still passed to the model as raw logs.
+- **Error parsing.** Recognizes TypeScript compiler errors (file, line, column, message), ESLint errors, Jest failures and pytest failures to classify what broke and how many errors were found. Output in any other format is still passed to the model as raw logs.
 
 ### Integrations and output
 
@@ -372,6 +372,16 @@ To run something other than your `package.json` scripts, add `commands`:
 - A folder with no `package.json`, such as a Python or Go project, is accepted once at least one step has a command (a command, not just `false`). Steps without one are skipped. `rescue` then shows the model any text file an error names, whatever its language.
 
 These commands run on your machine exactly as written, so, as with `package.json` scripts, only run BugZero on projects you trust.
+
+### Python projects
+
+A folder with a `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt` (or `requirements-dev.txt` and the like), `Pipfile`, `pytest.ini` or `tox.ini` and no `package.json` is a Python project. BugZero shows it as `python`, and with no settings at all it runs your tests with `python -m pytest`, as long as the project clearly uses pytest (a `pytest.ini`, a `conftest.py`, a pytest section in its config, or pytest in its requirements) and pytest can really be run.
+
+- The Python used is the project's own `.venv` or `venv` folder if it has one, otherwise `python3` (on Windows, `python`, then `py`).
+- Nothing else is run by default. For a build or lint step, add `commands`, for example `{"commands": {"build": "mypy .", "lint": "ruff check ."}}`. A `test` command of your own replaces the default, and `"test": false` turns it off.
+- If pytest is set up but cannot be run (it is not installed), BugZero stops and says so, rather than asking the model to fix a missing install.
+- A folder that also has a `package.json` is treated as a Node.js project, as before.
+- pytest output is understood: each failed test, and each file that could not be imported, counts as one error. That lets BugZero stop early when attempts are not getting anywhere. Re-running only the failing test files between attempts is still for Jest and Vitest.
 
 ---
 

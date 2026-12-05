@@ -26504,11 +26504,14 @@ var require_dist2 = __commonJS({
     var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
     var index_exports = {};
     __export2(index_exports, {
+      defaultPythonCommands: () => defaultPythonCommands,
       detectPackageManager: () => detectPackageManager2,
       detectTestRunner: () => detectTestRunner,
       findFailingTestFiles: () => findFailingTestFiles,
+      findPython: () => findPython,
       getRunScriptCommand: () => getRunScriptCommand,
       hasPackageJson: () => hasPackageJson,
+      isPythonProject: () => isPythonProject,
       parseErrors: () => parseErrors,
       planFocusedTests: () => planFocusedTests,
       readScriptText: () => readScriptText,
@@ -26521,7 +26524,8 @@ var require_dist2 = __commonJS({
       runStep: () => runStep,
       runTests: () => runTests,
       runValidationPipeline: () => runValidationPipeline,
-      usableFocusedResult: () => usableFocusedResult
+      usableFocusedResult: () => usableFocusedResult,
+      usesPytest: () => usesPytest
     });
     module2.exports = __toCommonJS2(index_exports);
     var import_fs2 = __toESM2(require("fs"));
@@ -26666,6 +26670,8 @@ var require_dist2 = __commonJS({
     var ESLINT_ERROR_RE = /^\s+(\d+):(\d+)\s+error\s+(.+)$/gm;
     var JEST_FAIL_RE = /● (.+)/g;
     var JEST_FILE_RE = /FAIL\s+([\w/\\.\-]+)/g;
+    var PYTEST_LINE_RE = /^(?:FAILED|ERROR)[ \t]+(\S+?\.py)(?:::(.+?))?(?:[ \t]+-[ \t]+(.*))?$/gm;
+    var ANSI_RE = /\u001b\[[0-9;]*[A-Za-z]/g;
     function parseErrors(rawOutput) {
       const output = rawOutput.replace(/\r\n/g, "\n");
       const errors = [];
@@ -26700,6 +26706,16 @@ var require_dist2 = __commonJS({
           file: jestFiles[0],
           message: m[1].trim(),
           raw: m[0]
+        });
+      }
+      if (errors.length > 0) return errors;
+      for (const m of output.replace(ANSI_RE, "").matchAll(PYTEST_LINE_RE)) {
+        const [raw, file, test, reason] = m;
+        errors.push({
+          type: "pytest",
+          file,
+          message: `${test ?? file}${reason ? ` - ${reason.trim()}` : ""}`,
+          raw
         });
       }
       if (errors.length > 0) return errors;
@@ -26753,7 +26769,7 @@ var require_dist2 = __commonJS({
     var import_fs32 = __toESM2(require("fs"));
     var import_shared2 = require_dist();
     var MAX_FOCUSED_FILES = 10;
-    var ANSI_RE = /\u001b\[[0-9;]*[A-Za-z]/g;
+    var ANSI_RE2 = /\u001b\[[0-9;]*[A-Za-z]/g;
     var FAIL_LINE_RE = /^[ \t]*FAIL[ \t]+(?:\|[^|\n]*\|[ \t]+)?(\S+)/gm;
     var TEST_FILE_RE = /\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)__tests__\//;
     var SAFE_PATH_RE = /^[A-Za-z0-9_@.+/-]+$/;
@@ -26768,7 +26784,7 @@ var require_dist2 = __commonJS({
       return names.size === 1 ? [...names][0] : null;
     }
     function findFailingTestFiles(cwd, output) {
-      const text = output.replace(ANSI_RE, "").replace(/\r\n/g, "\n");
+      const text = output.replace(ANSI_RE2, "").replace(/\r\n/g, "\n");
       const files = [];
       for (const match of text.matchAll(FAIL_LINE_RE)) {
         const candidate = match[1].replace(/\\/g, "/").replace(/^\.\//, "");
@@ -26806,6 +26822,60 @@ var require_dist2 = __commonJS({
       if (result.success) return false;
       if (result.timedOut) return true;
       return findFailingTestFiles(cwd, result.output).length > 0;
+    }
+    var import_child_process2 = require("child_process");
+    var import_fs4 = __toESM2(require("fs"));
+    var import_path4 = __toESM2(require("path"));
+    var MARKER_FILES = ["pyproject.toml", "setup.py", "setup.cfg", "Pipfile", "pytest.ini", "tox.ini"];
+    function requirementsFiles(cwd) {
+      try {
+        return import_fs4.default.readdirSync(cwd).filter((name) => /^requirements([-_.].+)?\.txt$/i.test(name));
+      } catch {
+        return [];
+      }
+    }
+    function isPythonProject(cwd = process.cwd()) {
+      return MARKER_FILES.some((file) => import_fs4.default.existsSync(import_path4.default.join(cwd, file))) || requirementsFiles(cwd).length > 0;
+    }
+    function readText(file) {
+      try {
+        return import_fs4.default.readFileSync(file, "utf-8");
+      } catch {
+        return "";
+      }
+    }
+    function usesPytest(cwd = process.cwd()) {
+      const exists = (file) => import_fs4.default.existsSync(import_path4.default.join(cwd, file));
+      if (exists("pytest.ini") || exists("conftest.py") || exists("tests/conftest.py") || exists("test/conftest.py")) return true;
+      const pyproject = readText(import_path4.default.join(cwd, "pyproject.toml"));
+      if (/\[tool\.pytest/.test(pyproject) || /["']pytest(?![\w.-])/.test(pyproject) || /^\s*pytest\s*=/m.test(pyproject)) return true;
+      if (/^\[(?:tool:)?pytest\]/m.test(readText(import_path4.default.join(cwd, "setup.cfg")))) return true;
+      if (/^\[(?:tool:)?pytest\]/m.test(readText(import_path4.default.join(cwd, "tox.ini")))) return true;
+      if (/^\s*pytest\s*=/m.test(readText(import_path4.default.join(cwd, "Pipfile")))) return true;
+      return requirementsFiles(cwd).some((name) => /^\s*pytest(?![\w.-])/im.test(readText(import_path4.default.join(cwd, name))));
+    }
+    function runsPytest(python, cwd) {
+      const program = /[\\/]/.test(python) ? import_path4.default.resolve(cwd, python) : python;
+      return (0, import_child_process2.spawnSync)(program, ["-m", "pytest", "--version"], { cwd, stdio: "ignore", timeout: 2e4 }).status === 0;
+    }
+    function runsPython(command) {
+      const result = (0, import_child_process2.spawnSync)(command, ["--version"], { stdio: "ignore", timeout: 5e3 });
+      return result.status === 0;
+    }
+    function findPython(cwd, options = {}) {
+      const platform = options.platform ?? process.platform;
+      const works = options.works ?? runsPython;
+      for (const folder of [".venv", "venv"]) {
+        const interpreter = platform === "win32" ? import_path4.default.join(folder, "Scripts", "python.exe") : import_path4.default.join(folder, "bin", "python");
+        if (import_fs4.default.existsSync(import_path4.default.join(cwd, interpreter))) return interpreter;
+      }
+      return (platform === "win32" ? ["python", "py"] : ["python3", "python"]).find((command) => works(command));
+    }
+    function defaultPythonCommands(cwd, options = {}) {
+      if (hasPackageJson(cwd) || !isPythonProject(cwd) || !usesPytest(cwd)) return void 0;
+      const python = findPython(cwd, options);
+      if (python === void 0 || !(options.pytestWorks ?? runsPytest)(python, cwd)) return void 0;
+      return { test: `${python} -m pytest` };
     }
   }
 });
@@ -113241,7 +113311,7 @@ var require_dist14 = __commonJS({
       DEFAULT_PATIENCE: () => DEFAULT_PATIENCE,
       REPORT_FILENAME: () => REPORT_FILENAME,
       detectFramework: () => detectFramework,
-      detectPackageManager: () => import_analyzers3.detectPackageManager,
+      detectPackageManager: () => import_analyzers4.detectPackageManager,
       orchestrate: () => orchestrate,
       orchestrateAndFix: () => orchestrateAndFix2,
       projectPackageManager: () => projectPackageManager,
@@ -113256,6 +113326,7 @@ var require_dist14 = __commonJS({
     module2.exports = __toCommonJS2(index_exports);
     var import_fs2 = __toESM2(require("fs"));
     var import_path2 = __toESM2(require("path"));
+    var import_analyzers = require_dist2();
     function detectFramework(cwd = process.cwd()) {
       const has = (...files) => files.some((f) => import_fs2.default.existsSync(import_path2.default.join(cwd, f)));
       if (has("next.config.js", "next.config.ts", "next.config.mjs")) return "nextjs";
@@ -113279,9 +113350,10 @@ var require_dist14 = __commonJS({
         }
       }
       if (has("tsconfig.json")) return "typescript";
+      if (!has("package.json") && (0, import_analyzers.isPythonProject)(cwd)) return "python";
       return "unknown";
     }
-    var import_analyzers2 = require_dist2();
+    var import_analyzers3 = require_dist2();
     var import_agents = require_dist13();
     var import_shared2 = require_dist();
     var import_fs3 = __toESM2(require("fs"));
@@ -113482,19 +113554,23 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       }
       return commands;
     }
-    var import_analyzers = require_dist2();
+    var import_analyzers2 = require_dist2();
     var import_fs22 = __toESM2(require("fs"));
     var import_path22 = __toESM2(require("path"));
     var hasPackageJson = (cwd) => import_fs22.default.existsSync(import_path22.default.join(cwd, "package.json"));
     function assertProject(cwd, commands = {}) {
       if (hasPackageJson(cwd)) return;
       if (Object.values(commands).some((command) => typeof command === "string")) return;
+      if ((0, import_analyzers2.isPythonProject)(cwd)) {
+        const why = (0, import_analyzers2.usesPytest)(cwd) ? "BugZero found pytest set up but could not run it (is it installed? A .venv or venv folder in the project is used when there is one). Install it, or" : "BugZero found no test setup it knows (pytest). To tell it how to check the project,";
+        throw new Error(`No package.json found in ${cwd}. This looks like a Python project. ${why} set "commands" in .bugzerorc (see the README).`);
+      }
       throw new Error(
         `No package.json found in ${cwd}. Point --path at a Node.js project, or, to check a project of another kind, set "commands" in .bugzerorc (see the README).`
       );
     }
     function projectPackageManager(cwd) {
-      return hasPackageJson(cwd) ? (0, import_analyzers.detectPackageManager)(cwd) : "none";
+      return hasPackageJson(cwd) ? (0, import_analyzers2.detectPackageManager)(cwd) : "none";
     }
     var import_ai_provider = require_dist9();
     var REPORT_FILENAME = "bugzero-report.md";
@@ -113510,14 +113586,22 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       const base = stoppedAfter !== void 0 ? `Stopped early: ${stoppedAfter} attempt${stoppedAfter === 1 ? "" : "s"} in a row made no progress (the errors did not get fewer and no later step was reached), so the remaining attempts were not used. Try a different model with 'bugzero vibe', or use --patience 0 to keep going regardless.` : `Max attempts (${maxAttempts}) reached without a successful build.`;
       return declined > 0 ? `${base} You declined ${declined} proposed ${plural}.` : base;
     }
-    function projectCommands(configured) {
-      const commands = resolveCommands(configured);
-      return Object.keys(commands).length === 0 ? void 0 : commands;
+    function projectCommands(cwd, configured) {
+      const own = resolveCommands(configured);
+      const defaults = own.test === void 0 ? (0, import_analyzers3.defaultPythonCommands)(cwd) ?? {} : {};
+      const all = { ...defaults, ...own };
+      return { commands: Object.keys(all).length === 0 ? void 0 : all, own, defaults };
     }
-    function announceCommands(commands) {
-      if (commands === void 0) return;
-      const listed = ["build", "lint", "test"].filter((step) => commands[step] !== void 0).map((step) => `${step}: ${commands[step] === false ? "off" : commands[step]}`);
-      console.log(`[BugZero] Commands from .bugzerorc: ${listed.join(" | ")}`);
+    function announceCommands({ own, defaults }) {
+      const steps = ["build", "lint", "test"];
+      const listed = steps.filter((step) => own[step] !== void 0).map((step) => `${step}: ${own[step] === false ? "off" : own[step]}`);
+      if (listed.length > 0) console.log(`[BugZero] Commands from .bugzerorc: ${listed.join(" | ")}`);
+      for (const step of steps) {
+        if (own[step] !== void 0 || defaults[step] === void 0) continue;
+        console.log(
+          `[BugZero] Python project: running ${step === "test" ? "tests" : step} with ${defaults[step]} (a default; set "commands" in .bugzerorc to change it).`
+        );
+      }
     }
     function statusLabel(result) {
       if (result.disabled) return "\u23ED\uFE0F Skipped (turned off in .bugzerorc)";
@@ -113528,14 +113612,14 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
     async function orchestrate(options = {}) {
       const cwd = options.cwd ?? process.cwd();
       const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
-      const commands = projectCommands((0, import_config.getLocalConfig)(cwd).commands);
-      assertProject(cwd, commands);
-      announceCommands(commands);
-      const stepOptions = { timeoutMs, commands };
+      const project = projectCommands(cwd, (0, import_config.getLocalConfig)(cwd).commands);
+      assertProject(cwd, project.commands);
+      announceCommands(project);
+      const stepOptions = { timeoutMs, commands: project.commands };
       const [build, lint, test] = await Promise.all([
-        (0, import_analyzers2.runBuild)(cwd, stepOptions),
-        (0, import_analyzers2.runLint)(cwd, stepOptions),
-        (0, import_analyzers2.runTests)(cwd, stepOptions)
+        (0, import_analyzers3.runBuild)(cwd, stepOptions),
+        (0, import_analyzers3.runLint)(cwd, stepOptions),
+        (0, import_analyzers3.runTests)(cwd, stepOptions)
       ]);
       await writeReport(cwd, "hunt", {
         success: build.success && lint.success && test.success,
@@ -113556,9 +113640,10 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       const maxTokens = resolveMaxTokens(options.maxTokens, config.maxTokens);
       const tools = resolveTools(options.tools, config.tools);
       const maxToolRequests = resolveMaxToolRequests(options.maxToolRequests, config.maxToolRequests);
-      const commands = projectCommands(config.commands);
+      const project = projectCommands(cwd, config.commands);
+      const commands = project.commands;
       assertProject(cwd, commands);
-      announceCommands(commands);
+      announceCommands(project);
       const announceTools = () => {
         if (tools) {
           console.log(
@@ -113569,7 +113654,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         }
       };
       console.log(`[BugZero] Running validation pipeline in: ${cwd}`);
-      const pipelineResult = await (0, import_analyzers2.runValidationPipeline)(cwd, { timeoutMs, commands });
+      const pipelineResult = await (0, import_analyzers3.runValidationPipeline)(cwd, { timeoutMs, commands });
       if (pipelineResult.success) {
         console.log("[BugZero] Validation already passing \u2014 nothing to fix.");
         if (options.printPrompt) {
@@ -113585,7 +113670,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         });
         return { success: true, attempts: 0, finalOutput: "" };
       }
-      const errors = (0, import_analyzers2.parseErrors)(pipelineResult.output);
+      const errors = (0, import_analyzers3.parseErrors)(pipelineResult.output);
       console.log(`[BugZero] Detected ${errors.length} error(s) (type: ${errors[0]?.type ?? "unknown"})`);
       if (options.printPrompt) {
         console.log("[BugZero] --print-prompt: showing the first prompt without sending it.");
@@ -113910,7 +113995,7 @@ ${rawOutput}
       }
       return spend;
     }
-    var import_analyzers3 = require_dist2();
+    var import_analyzers4 = require_dist2();
   }
 });
 

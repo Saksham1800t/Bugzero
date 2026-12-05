@@ -10,6 +10,13 @@ const ESLINT_ERROR_RE = /^\s+(\d+):(\d+)\s+error\s+(.+)$/gm;
 const JEST_FAIL_RE = /● (.+)/g;
 const JEST_FILE_RE = /FAIL\s+([\w/\\.\-]+)/g;
 
+// pytest's "short test summary info" lines: "FAILED tests/test_a.py::test_add - assert 3 == 4" and
+// "ERROR tests/test_b.py - ImportError: ...". Needing a .py path keeps other tools' FAILED lines out.
+const PYTEST_LINE_RE = /^(?:FAILED|ERROR)[ \t]+(\S+?\.py)(?:::(.+?))?(?:[ \t]+-[ \t]+(.*))?$/gm;
+
+// eslint-disable-next-line no-control-regex
+const ANSI_RE = /\u001b\[[0-9;]*[A-Za-z]/g;
+
 export function parseErrors(rawOutput: string): ParsedError[] {
   // Windows tools end lines with CRLF, and "." in the patterns above does not match a carriage return,
   // so without this no line would match.
@@ -54,6 +61,19 @@ export function parseErrors(rawOutput: string): ParsedError[] {
       file: jestFiles[0],
       message: m[1].trim(),
       raw: m[0],
+    });
+  }
+
+  if (errors.length > 0) return errors;
+
+  // --- pytest: one error for each failed test or file that could not be imported ---
+  for (const m of output.replace(ANSI_RE, "").matchAll(PYTEST_LINE_RE)) {
+    const [raw, file, test, reason] = m;
+    errors.push({
+      type: "pytest",
+      file,
+      message: `${test ?? file}${reason ? ` - ${reason.trim()}` : ""}`,
+      raw,
     });
   }
 

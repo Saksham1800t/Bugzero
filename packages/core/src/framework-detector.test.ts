@@ -66,3 +66,28 @@ describe("detectFramework", () => {
     expect(detectFramework(tmpDir)).toBe("vite");
   });
 });
+
+describe("detectFramework for Python", () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-framework-python-test-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it.each(["pyproject.toml", "setup.py", "requirements.txt"])("detects a folder with %s as python", (file) => {
+    writeFile(tmpDir, file);
+
+    expect(detectFramework(tmpDir)).toBe("python");
+  });
+
+  it("leaves a Node.js project alone, even one that has a Python file", () => {
+    writeFile(tmpDir, "package.json", "{}");
+    writeFile(tmpDir, "requirements.txt");
+
+    expect(detectFramework(tmpDir)).toBe("unknown");
+  });
+});

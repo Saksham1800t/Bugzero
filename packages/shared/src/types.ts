@@ -4,7 +4,7 @@ export interface AnalysisResult {
 }
 
 export interface ParsedError {
-  type: "typescript" | "eslint" | "jest" | "unknown";
+  type: "typescript" | "eslint" | "jest" | "pytest" | "unknown";
   file?: string;
   line?: number;
   column?: number;

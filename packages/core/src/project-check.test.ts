@@ -46,6 +46,28 @@ describe("assertProject", () => {
     expect(error).toContain('"commands" in .bugzerorc');
   });
 
+  it("tells the owner of a Python project without a test setup what BugZero is missing", () => {
+    fs.writeFileSync(path.join(tmpDir, "pyproject.toml"), '[project]\nname = "demo"\n');
+
+    expect(() => assertProject(tmpDir)).toThrow("looks like a Python project");
+    expect(() => assertProject(tmpDir)).toThrow("pytest");
+    expect(() => assertProject(tmpDir)).toThrow('"commands" in .bugzerorc');
+  });
+
+  it("says when pytest is set up but could not be run", () => {
+    fs.writeFileSync(path.join(tmpDir, "pytest.ini"), "[pytest]\n");
+
+    expect(() => assertProject(tmpDir)).toThrow("found pytest set up");
+    expect(() => assertProject(tmpDir)).toThrow("could not run it");
+    expect(() => assertProject(tmpDir)).toThrow('"commands" in .bugzerorc');
+  });
+
+  it("accepts a Python project once it has a command", () => {
+    fs.writeFileSync(path.join(tmpDir, "pyproject.toml"), '[project]\nname = "demo"\n');
+
+    expect(() => assertProject(tmpDir, { test: "python -m unittest" })).not.toThrow();
+  });
+
   it.each([[{}], [{ build: false, lint: false, test: false }], [undefined]] as [StepCommands | undefined][])(
     "does not count %j as a command",
     (commands) => {

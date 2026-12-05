@@ -4,6 +4,7 @@ import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
+  mockDefaultPythonCommands,
   mockInvoke,
   mockRunValidationPipeline,
   mockRunRepairWorkflow,
@@ -12,6 +13,7 @@ const {
   mockRunLint,
   mockRunTests,
 } = vi.hoisted(() => ({
+  mockDefaultPythonCommands: vi.fn(),
   mockInvoke: vi.fn(),
   mockPreviewAnalysisPrompt: vi.fn(),
   mockRunBuild: vi.fn(),
@@ -27,12 +29,15 @@ vi.mock("@opspilot/ai-provider", () => ({
   },
 }));
 
-vi.mock("@opspilot/analyzers", () => ({
+// Everything is real except what runs commands, so project detection still looks at the real temporary folders.
+vi.mock("@opspilot/analyzers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@opspilot/analyzers")>()),
   runBuild: mockRunBuild,
   runLint: mockRunLint,
   runTests: mockRunTests,
   parseErrors: () => [],
   runValidationPipeline: mockRunValidationPipeline,
+  defaultPythonCommands: mockDefaultPythonCommands,
 }));
 
 vi.mock("@opspilot/agents", () => ({
@@ -889,5 +894,94 @@ describe("a folder with no package.json", () => {
     await expect(orchestrate({ cwd: projectDir })).rejects.toThrow();
 
     expect(vi.mocked(console.log).mock.calls.flat().join(" ")).not.toContain("Commands from .bugzerorc");
+  });
+});
+
+describe("a Python project", () => {
+  let projectDir: string;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-python-project-test-"));
+    fs.writeFileSync(path.join(projectDir, "pytest.ini"), "[pytest]\n");
+    // As the real one answers: a default for a folder that is not a Node.js project (pytest itself is not needed here).
+    mockDefaultPythonCommands.mockImplementation((cwd: string) =>
+      fs.existsSync(path.join(cwd, "package.json")) ? undefined : { test: "python -m pytest" }
+    );
+    mockRunBuild.mockResolvedValue({ success: true, output: "", skipped: true, noCommand: true });
+    mockRunLint.mockResolvedValue({ success: true, output: "", skipped: true, noCommand: true });
+    mockRunTests.mockResolvedValue({ success: true, output: "" });
+    mockRunValidationPipeline.mockResolvedValue({ success: true, step: "none", output: "" });
+    mockRunRepairWorkflow.mockResolvedValue({ success: true, attempts: 1, logs: "", promptTokens: 0, completionTokens: 0 });
+    mockInvoke.mockResolvedValue({ content: "AI REPORT", model: "m" });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  const configure = (config: object) => fs.writeFileSync(path.join(projectDir, ".bugzerorc"), JSON.stringify(config));
+  const logged = () => vi.mocked(console.log).mock.calls.flat().join("\n");
+  const testCommand = () => mockRunTests.mock.calls[0][1].commands?.test;
+
+  it("is checked by hunt with pytest, with no settings at all", async () => {
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(testCommand()).toMatch(/ -m pytest$/);
+    expect(logged()).toContain("Python project: running tests with python -m pytest");
+  });
+
+  it("is repaired by rescue with pytest, in the first check and in the repair", async () => {
+    mockRunValidationPipeline.mockResolvedValue({ success: false, step: "test", output: "FAILED tests/test_a.py::test_a" });
+
+    await orchestrateAndFix({ cwd: projectDir });
+
+    expect(mockRunValidationPipeline.mock.calls[0][1].commands.test).toMatch(/ -m pytest$/);
+    expect(mockRunRepairWorkflow.mock.calls[0][0].commands.test).toMatch(/ -m pytest$/);
+  });
+
+  it("takes your own command over the default, and keeps the default for steps you did not set", async () => {
+    configure({ commands: { build: "mypy ." } });
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(mockRunBuild.mock.calls[0][1].commands).toMatchObject({ build: "mypy ." });
+    expect(testCommand()).toMatch(/ -m pytest$/);
+  });
+
+  it("takes your own test command over the default", async () => {
+    configure({ commands: { test: "tox" } });
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(testCommand()).toBe("tox");
+    expect(logged()).not.toContain("Python project");
+  });
+
+  it("does not look for a default at all when you set the test command yourself", async () => {
+    configure({ commands: { test: "tox" } });
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(mockDefaultPythonCommands).not.toHaveBeenCalled();
+  });
+
+  it("is not tested at all when you turn the test step off", async () => {
+    configure({ commands: { test: false, build: "mypy ." } });
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(testCommand()).toBe(false);
+  });
+
+  it("leaves a Node.js project that has a Python file alone", async () => {
+    fs.writeFileSync(path.join(projectDir, "package.json"), "{}");
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(mockRunTests.mock.calls[0][1].commands).toBeUndefined();
+    expect(logged()).not.toContain("Python project");
   });
 });

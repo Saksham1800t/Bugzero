@@ -1,4 +1,10 @@
-import { detectPackageManager, type PackageManager, type StepCommands } from "@opspilot/analyzers";
+import {
+  detectPackageManager,
+  isPythonProject,
+  usesPytest,
+  type PackageManager,
+  type StepCommands,
+} from "@opspilot/analyzers";
 import fs from "fs";
 import path from "path";
 
@@ -12,6 +18,13 @@ const hasPackageJson = (cwd: string) => fs.existsSync(path.join(cwd, "package.js
 export function assertProject(cwd: string, commands: StepCommands = {}): void {
   if (hasPackageJson(cwd)) return;
   if (Object.values(commands).some((command) => typeof command === "string")) return;
+
+  if (isPythonProject(cwd)) {
+    const why = usesPytest(cwd)
+      ? "BugZero found pytest set up but could not run it (is it installed? A .venv or venv folder in the project is used when there is one). Install it, or"
+      : "BugZero found no test setup it knows (pytest). To tell it how to check the project,";
+    throw new Error(`No package.json found in ${cwd}. This looks like a Python project. ${why} set "commands" in .bugzerorc (see the README).`);
+  }
   throw new Error(
     `No package.json found in ${cwd}. Point --path at a Node.js project, or, to check a project of another kind, set "commands" in .bugzerorc (see the README).`
   );

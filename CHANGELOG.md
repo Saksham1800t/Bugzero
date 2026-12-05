@@ -9,6 +9,15 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Python projects.** A folder with `pyproject.toml`, `setup.py`, `setup.cfg`, a requirements file,
+  `Pipfile`, `pytest.ini` or `tox.ini` and no `package.json` is now recognised (`python`). If it clearly uses
+  pytest and pytest can be run, its tests run as `python -m pytest` with no settings, using the project's
+  `.venv` or `venv` when there is one. Your own `commands` replace this, and nothing else runs by default.
+- pytest output is understood: each failed test, and each file that could not be imported, counts as one
+  error, so `rescue` can tell when attempts are making progress and stop early when they are not.
+
 ## [0.0.67] - 2026-12-05
 
 ### Added
