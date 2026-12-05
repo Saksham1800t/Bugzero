@@ -31,7 +31,7 @@ import {
   resolveTimeoutMs,
   resolveTools,
 } from "./options";
-import { assertNodeProject } from "./project-check";
+import { assertProject } from "./project-check";
 import { OpenRouterProvider } from "@opspilot/ai-provider";
 import { buildHuntDiagnosisPrompt, buildRescueFailurePrompt, buildRescueSuccessPrompt } from "./report-prompts";
 
@@ -62,21 +62,26 @@ function failureMessage(
 }
 
 /**
- * The project's own commands, checked and announced, or undefined when `.bugzerorc` sets none. They are read once
- * per run, so a change to the file while it runs has no effect.
+ * The project's own commands from `.bugzerorc`, checked, or undefined when it sets none. They are read once per
+ * run, so a change to the file while it runs has no effect.
  */
 function projectCommands(configured: unknown): StepCommands | undefined {
   const commands = resolveCommands(configured);
+  return Object.keys(commands).length === 0 ? undefined : commands;
+}
+
+/** Tells the person which commands replace the usual scripts. */
+function announceCommands(commands: StepCommands | undefined): void {
+  if (commands === undefined) return;
   const listed = (["build", "lint", "test"] as const)
     .filter((step) => commands[step] !== undefined)
     .map((step) => `${step}: ${commands[step] === false ? "off" : commands[step]}`);
-  if (listed.length === 0) return undefined;
   console.log(`[BugZero] Commands from .bugzerorc: ${listed.join(" | ")}`);
-  return commands;
 }
 
-function statusLabel(result: { success: boolean; skipped?: boolean; disabled?: boolean }): string {
+function statusLabel(result: { success: boolean; skipped?: boolean; disabled?: boolean; noCommand?: boolean }): string {
   if (result.disabled) return "⏭️ Skipped (turned off in .bugzerorc)";
+  if (result.noCommand) return "⏭️ Skipped (no command set)";
   if (result.skipped) return "⏭️ Skipped (no script defined)";
   return result.success ? "✅ Passed" : "❌ Failed";
 }
@@ -126,9 +131,10 @@ export interface OrchestrateOptions {
 /** Run build, lint and tests — return raw results without touching files. */
 export async function orchestrate(options: OrchestrateOptions = {}) {
   const cwd = options.cwd ?? process.cwd();
-  assertNodeProject(cwd);
   const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
   const commands = projectCommands(getLocalConfig(cwd).commands);
+  assertProject(cwd, commands);
+  announceCommands(commands);
   const stepOptions = { timeoutMs, commands };
   const [build, lint, test] = await Promise.all([
     runBuild(cwd, stepOptions),
@@ -156,7 +162,6 @@ export async function orchestrateAndFix(
   options: OrchestrateOptions = {}
 ): Promise<FixResult> {
   const cwd = options.cwd ?? process.cwd();
-  assertNodeProject(cwd);
   const maxAttempts = resolveMaxAttempts(options.maxAttempts);
   const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
   const config = getLocalConfig(cwd);
@@ -166,6 +171,8 @@ export async function orchestrateAndFix(
   const tools = resolveTools(options.tools, config.tools);
   const maxToolRequests = resolveMaxToolRequests(options.maxToolRequests, config.maxToolRequests);
   const commands = projectCommands(config.commands);
+  assertProject(cwd, commands);
+  announceCommands(commands);
   /** Said once it is clear a fix will be asked for (or previewed), since it changes what can be sent. */
   const announceTools = () => {
     if (tools) {

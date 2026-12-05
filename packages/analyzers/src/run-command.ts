@@ -7,6 +7,8 @@ export interface CommandResult {
   skipped?: boolean;
   /** With `skipped`: the step was turned off in `.bugzerorc` */
   disabled?: boolean;
+  /** With `skipped`: there is no package.json to find a script in, and `.bugzerorc` sets no command for the step */
+  noCommand?: boolean;
   /** True when the command was stopped because it exceeded the configured timeout. */
   timedOut?: boolean;
 }

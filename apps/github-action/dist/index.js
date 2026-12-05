@@ -26508,6 +26508,7 @@ var require_dist2 = __commonJS({
       detectTestRunner: () => detectTestRunner,
       findFailingTestFiles: () => findFailingTestFiles,
       getRunScriptCommand: () => getRunScriptCommand,
+      hasPackageJson: () => hasPackageJson,
       parseErrors: () => parseErrors,
       planFocusedTests: () => planFocusedTests,
       readScriptText: () => readScriptText,
@@ -26620,6 +26621,9 @@ var require_dist2 = __commonJS({
         clearTimeout(graceTimer);
       }
     }
+    function hasPackageJson(cwd = process.cwd()) {
+      return import_fs2.default.existsSync(import_path3.default.join(cwd, "package.json"));
+    }
     function readScripts(cwd = process.cwd()) {
       try {
         const pkgPath = import_path3.default.join(cwd, "package.json");
@@ -26646,6 +26650,7 @@ var require_dist2 = __commonJS({
       const command = options?.commands?.[step];
       if (command === false) return { success: true, output: "", skipped: true, disabled: true };
       if (command !== void 0) return runCommand(command, cwd, { ...options, localBins: true });
+      if (!hasPackageJson(cwd)) return { success: true, output: "", skipped: true, noCommand: true };
       return runScript(step, cwd, options);
     }
     async function runScript(script, cwd, options) {
@@ -26715,6 +26720,7 @@ var require_dist2 = __commonJS({
     async function runValidationPipeline(cwd, options) {
       const targetCwd = cwd ?? process.cwd();
       const scripts = readScripts(targetCwd);
+      const nodeProject = hasPackageJson(targetCwd);
       let ranAnyStep = false;
       let turnedOff = false;
       for (const { step, label, run: run2 } of STEPS) {
@@ -26725,7 +26731,9 @@ var require_dist2 = __commonJS({
           continue;
         }
         if (command === void 0 && !scripts.includes(step)) {
-          console.log(`[BugZero] Skipping ${label}: no "${step}" script in package.json.`);
+          console.log(
+            nodeProject ? `[BugZero] Skipping ${label}: no "${step}" script in package.json.` : `[BugZero] Skipping ${label}: no command for it in .bugzerorc.`
+          );
           continue;
         }
         ranAnyStep = true;
@@ -26737,7 +26745,7 @@ var require_dist2 = __commonJS({
       }
       if (!ranAnyStep) {
         console.warn(
-          turnedOff ? "[BugZero] Every step is turned off or has no script \u2014 nothing to validate." : "[BugZero] No build, lint, or test scripts found in package.json \u2014 nothing to validate."
+          turnedOff ? "[BugZero] Every step is turned off or has no script \u2014 nothing to validate." : nodeProject ? "[BugZero] No build, lint, or test scripts found in package.json \u2014 nothing to validate." : "[BugZero] No build, lint, or test commands set in .bugzerorc \u2014 nothing to validate."
         );
       }
       return { success: true, step: "none", output: "" };
@@ -111112,6 +111120,7 @@ Secret and protected files, .git, node_modules and build output are never shown 
     var MAX_LOG_CHARS = 2e4;
     var MAX_FILE_CHARS = 2e4;
     var MAX_CONTEXT_CHARS = 6e4;
+    var CONTEXT_EXTENSIONS = /\.(?:tsx?|jsx?|json|css|html)$/i;
     function truncateLogs(logs, maxChars = MAX_LOG_CHARS) {
       if (logs.length <= maxChars) return logs;
       const head = logs.slice(0, Math.floor(maxChars * 0.6));
@@ -111163,7 +111172,7 @@ ${tail}`;
       while ((match = unixAbsRegex.exec(logs)) !== null) {
         candidates.add(match[1].trim());
       }
-      const fallbackRegex = /(?:[a-zA-Z]:)?[a-zA-Z0-9_\-\/\\.]+\.(?:tsx?|jsx?|json|css|html|js|jsx)/g;
+      const fallbackRegex = /(?:[a-zA-Z]:)?[a-zA-Z0-9_\-\/\\.]+\.[A-Za-z0-9]{1,10}/g;
       const fallbackMatches = logs.match(fallbackRegex) || [];
       for (const m of fallbackMatches) {
         candidates.add(m.trim());
@@ -111187,9 +111196,16 @@ ${tail}`;
         if ((0, import_shared2.projectRelativePaths)(cwd, filePath).some((rel) => rules.secretBlockedBy(rel) !== void 0)) return;
         if (processedFiles.has(filePath)) return;
         if (context2.length >= MAX_CONTEXT_CHARS) return;
+        const ordinary = CONTEXT_EXTENSIONS.test(filePath);
+        if (!ordinary) {
+          const paths = (0, import_shared2.projectRelativePaths)(cwd, filePath);
+          if (paths.some((rel) => rules.readBlockedBy(rel) !== void 0 || rules.editBlockedBy(rel) !== void 0)) return;
+        }
         processedFiles.add(filePath);
         try {
-          let content = import_fs2.default.readFileSync(filePath, "utf-8");
+          const bytes = import_fs2.default.readFileSync(filePath);
+          if (!ordinary && bytes.includes(0)) return;
+          let content = bytes.toString("utf-8");
           if (content.length > MAX_FILE_CHARS) {
             const omitted = content.length - MAX_FILE_CHARS;
             content = `${content.slice(0, MAX_FILE_CHARS)}
@@ -113225,9 +113241,10 @@ var require_dist14 = __commonJS({
       DEFAULT_PATIENCE: () => DEFAULT_PATIENCE,
       REPORT_FILENAME: () => REPORT_FILENAME,
       detectFramework: () => detectFramework,
-      detectPackageManager: () => import_analyzers2.detectPackageManager,
+      detectPackageManager: () => import_analyzers3.detectPackageManager,
       orchestrate: () => orchestrate,
       orchestrateAndFix: () => orchestrateAndFix2,
+      projectPackageManager: () => projectPackageManager,
       resolveFocusTests: () => resolveFocusTests,
       resolveMaxAttempts: () => resolveMaxAttempts,
       resolveMaxTokens: () => resolveMaxTokens,
@@ -113264,7 +113281,7 @@ var require_dist14 = __commonJS({
       if (has("tsconfig.json")) return "typescript";
       return "unknown";
     }
-    var import_analyzers = require_dist2();
+    var import_analyzers2 = require_dist2();
     var import_agents = require_dist13();
     var import_shared2 = require_dist();
     var import_fs3 = __toESM2(require("fs"));
@@ -113465,12 +113482,19 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       }
       return commands;
     }
+    var import_analyzers = require_dist2();
     var import_fs22 = __toESM2(require("fs"));
     var import_path22 = __toESM2(require("path"));
-    function assertNodeProject(cwd) {
-      if (!import_fs22.default.existsSync(import_path22.default.join(cwd, "package.json"))) {
-        throw new Error(`No package.json found in ${cwd}. Point --path at a Node.js project.`);
-      }
+    var hasPackageJson = (cwd) => import_fs22.default.existsSync(import_path22.default.join(cwd, "package.json"));
+    function assertProject(cwd, commands = {}) {
+      if (hasPackageJson(cwd)) return;
+      if (Object.values(commands).some((command) => typeof command === "string")) return;
+      throw new Error(
+        `No package.json found in ${cwd}. Point --path at a Node.js project, or, to check a project of another kind, set "commands" in .bugzerorc (see the README).`
+      );
+    }
+    function projectPackageManager(cwd) {
+      return hasPackageJson(cwd) ? (0, import_analyzers.detectPackageManager)(cwd) : "none";
     }
     var import_ai_provider = require_dist9();
     var REPORT_FILENAME = "bugzero-report.md";
@@ -113488,26 +113512,30 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
     }
     function projectCommands(configured) {
       const commands = resolveCommands(configured);
+      return Object.keys(commands).length === 0 ? void 0 : commands;
+    }
+    function announceCommands(commands) {
+      if (commands === void 0) return;
       const listed = ["build", "lint", "test"].filter((step) => commands[step] !== void 0).map((step) => `${step}: ${commands[step] === false ? "off" : commands[step]}`);
-      if (listed.length === 0) return void 0;
       console.log(`[BugZero] Commands from .bugzerorc: ${listed.join(" | ")}`);
-      return commands;
     }
     function statusLabel(result) {
       if (result.disabled) return "\u23ED\uFE0F Skipped (turned off in .bugzerorc)";
+      if (result.noCommand) return "\u23ED\uFE0F Skipped (no command set)";
       if (result.skipped) return "\u23ED\uFE0F Skipped (no script defined)";
       return result.success ? "\u2705 Passed" : "\u274C Failed";
     }
     async function orchestrate(options = {}) {
       const cwd = options.cwd ?? process.cwd();
-      assertNodeProject(cwd);
       const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
       const commands = projectCommands((0, import_config.getLocalConfig)(cwd).commands);
+      assertProject(cwd, commands);
+      announceCommands(commands);
       const stepOptions = { timeoutMs, commands };
       const [build, lint, test] = await Promise.all([
-        (0, import_analyzers.runBuild)(cwd, stepOptions),
-        (0, import_analyzers.runLint)(cwd, stepOptions),
-        (0, import_analyzers.runTests)(cwd, stepOptions)
+        (0, import_analyzers2.runBuild)(cwd, stepOptions),
+        (0, import_analyzers2.runLint)(cwd, stepOptions),
+        (0, import_analyzers2.runTests)(cwd, stepOptions)
       ]);
       await writeReport(cwd, "hunt", {
         success: build.success && lint.success && test.success,
@@ -113520,7 +113548,6 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
     }
     async function orchestrateAndFix2(options = {}) {
       const cwd = options.cwd ?? process.cwd();
-      assertNodeProject(cwd);
       const maxAttempts = resolveMaxAttempts(options.maxAttempts);
       const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
       const config = (0, import_config.getLocalConfig)(cwd);
@@ -113530,6 +113557,8 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       const tools = resolveTools(options.tools, config.tools);
       const maxToolRequests = resolveMaxToolRequests(options.maxToolRequests, config.maxToolRequests);
       const commands = projectCommands(config.commands);
+      assertProject(cwd, commands);
+      announceCommands(commands);
       const announceTools = () => {
         if (tools) {
           console.log(
@@ -113540,7 +113569,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         }
       };
       console.log(`[BugZero] Running validation pipeline in: ${cwd}`);
-      const pipelineResult = await (0, import_analyzers.runValidationPipeline)(cwd, { timeoutMs, commands });
+      const pipelineResult = await (0, import_analyzers2.runValidationPipeline)(cwd, { timeoutMs, commands });
       if (pipelineResult.success) {
         console.log("[BugZero] Validation already passing \u2014 nothing to fix.");
         if (options.printPrompt) {
@@ -113556,7 +113585,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         });
         return { success: true, attempts: 0, finalOutput: "" };
       }
-      const errors = (0, import_analyzers.parseErrors)(pipelineResult.output);
+      const errors = (0, import_analyzers2.parseErrors)(pipelineResult.output);
       console.log(`[BugZero] Detected ${errors.length} error(s) (type: ${errors[0]?.type ?? "unknown"})`);
       if (options.printPrompt) {
         console.log("[BugZero] --print-prompt: showing the first prompt without sending it.");
@@ -113881,7 +113910,7 @@ ${rawOutput}
       }
       return spend;
     }
-    var import_analyzers2 = require_dist2();
+    var import_analyzers3 = require_dist2();
   }
 });
 

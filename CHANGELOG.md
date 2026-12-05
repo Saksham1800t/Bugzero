@@ -9,6 +9,21 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Projects without a `package.json`.** A folder is now accepted when `.bugzerorc` gives at least one build,
+  lint or test step a command, so `hunt` and `rescue` can check a Python, Go or other project. Steps with no
+  command are skipped and reported as having none. A folder with neither still stops with a message that says
+  how to continue.
+- `rescue` now shows the model any text file an error names, whatever its extension, instead of only
+  JavaScript, TypeScript, JSON, CSS and HTML files. Lockfiles, CI configuration, build output, backups, files
+  in `protect` and files that are not text are left out unless they are one of those older kinds.
+
+### Changed
+
+- For a folder with no `package.json`, the package manager is reported as `none` (it used to be `npm`, which
+  was never used) in the banner and in `--json` output.
+
 ## [0.0.66] - 2026-12-01
 
 ### Changed

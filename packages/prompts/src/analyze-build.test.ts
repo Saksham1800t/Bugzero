@@ -198,6 +198,64 @@ describe("buildAnalysisPrompt", () => {
     });
   });
 
+  describe("files of any language that the errors name", () => {
+    const write = (relPath: string, content: string | Buffer) => {
+      const full = path.join(tmpDir, relPath);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, content);
+    };
+
+    it.each([
+      ["app/main.py", 'File "app/main.py", line 3, in <module>'],
+      ["cmd/server.go", "cmd/server.go:12:5: undefined: handler"],
+      ["src/lib.rs", "error[E0425]: cannot find value `x` in src/lib.rs:4:9"],
+      ["src/Main.java", "src/Main.java:7: error: ';' expected"],
+      ["Makefile.mk", "Makefile.mk:2: *** missing separator"],
+    ])("shows %s", (file, log) => {
+      write(file, "LANGUAGE_FILE_CONTENT");
+
+      expect(buildAnalysisPrompt(log, tmpDir)).toContain("LANGUAGE_FILE_CONTENT");
+    });
+
+    it("does not show a file that is not text", () => {
+      write("data/blob.dat", Buffer.from("BINARY_CONTENT\u0000\u0001"));
+
+      expect(buildAnalysisPrompt("failed reading data/blob.dat", tmpDir)).not.toContain("BINARY_CONTENT");
+    });
+
+    it.each([
+      [".github/workflows/ci.yml", "PROTECTED_CI_CONTENT", "job failed in .github/workflows/ci.yml"],
+      ["pnpm-lock.yaml", "PROTECTED_LOCK_CONTENT", "bad entry in pnpm-lock.yaml"],
+      ["certs/server.crt.pem", "SECRET_PEM_CONTENT", "cannot use certs/server.crt.pem"],
+      ["app/settings.local.env", "PROTECTED_ENV_CONTENT", "bad line in app/settings.local.env"],
+      ["packages/app/dist/out.map", "BUILD_OUTPUT_CONTENT", "see packages/app/dist/out.map"],
+    ])("does not show %s, which is protected or build output", (file, content, log) => {
+      write(file, content);
+
+      expect(buildAnalysisPrompt(log, tmpDir, { rules: createProtectedPathRules({ protect: ["app/*.env"] }) })).not.toContain(content);
+    });
+
+    it("leaves files of the old kinds as they were, including ones the project protects", () => {
+      write("config/prod.json", "PROTECTED_JSON_CONTENT");
+
+      const prompt = buildAnalysisPrompt("bad value in config/prod.json", tmpDir, {
+        rules: createProtectedPathRules({ protect: ["config/prod.json"] }),
+      });
+
+      expect(prompt).toContain("PROTECTED_JSON_CONTENT");
+    });
+
+    it("does not read a file from outside the project", () => {
+      const outside = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-prompt-lang-outside-"));
+      fs.writeFileSync(path.join(outside, "secret.py"), "OUTSIDE_PY_CONTENT");
+
+      const prompt = buildAnalysisPrompt(`File "${path.join(outside, "secret.py")}", line 1`, tmpDir);
+      fs.rmSync(outside, { recursive: true, force: true });
+
+      expect(prompt).not.toContain("OUTSIDE_PY_CONTENT");
+    });
+  });
+
   describe("tools for looking further", () => {
     it.each([undefined, 0])("are not offered when the number of requests is %s", (toolRequests) => {
       const prompt = buildAnalysisPrompt("error TS2304", tmpDir, { toolRequests });

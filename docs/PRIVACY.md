@@ -36,7 +36,9 @@ Each attempt sends one prompt containing:
    kept, the middle is dropped). Whatever your build prints is in it, so anything it prints is sent.
 2. **The absolute path of your project folder** (for example `C:\Users\you\work\app`).
 3. **The contents of files the error output mentions**, when they are inside your project. Each file is
-   shortened to about 20,000 characters, and the files together to about 60,000 characters.
+   shortened to about 20,000 characters, and the files together to about 60,000 characters. A file of any
+   language can be included, but one that is not JavaScript, TypeScript, JSON, CSS or HTML is left out when it is a
+   lockfile, CI configuration, build output, a backup, a file you list in `protect`, or not text.
 4. **The names of the files in the folder** of each mentioned file, and, when a mentioned folder holds 15 files
    or fewer, the contents of its `.js`, `.jsx`, `.ts`, `.tsx`, `.json` and `.css` files.
 5. **Notes from earlier failed attempts** in the same run, such as "that patch did not apply", or, with `--approve`, that you declined a fix and any note you typed with it.

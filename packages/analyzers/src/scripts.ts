@@ -3,6 +3,11 @@ import path from "path";
 import { detectPackageManager, getRunScriptCommand } from "./package-manager";
 import { runCommand, type CommandResult, type RunCommandOptions } from "./run-command";
 
+/** Whether `cwd` has a package.json: whether it is a Node.js project, as far as running scripts goes. */
+export function hasPackageJson(cwd: string = process.cwd()): boolean {
+  return fs.existsSync(path.join(cwd, "package.json"));
+}
+
 /** Names of the scripts defined in the project's package.json (empty if it can't be read). */
 export function readScripts(cwd: string = process.cwd()): string[] {
   try {
@@ -45,6 +50,7 @@ export async function runStep(step: StepName, cwd?: string, options?: StepOption
   const command = options?.commands?.[step];
   if (command === false) return { success: true, output: "", skipped: true, disabled: true };
   if (command !== undefined) return runCommand(command, cwd, { ...options, localBins: true });
+  if (!hasPackageJson(cwd)) return { success: true, output: "", skipped: true, noCommand: true };
   return runScript(step, cwd, options);
 }
 

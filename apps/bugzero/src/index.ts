@@ -10,7 +10,7 @@ import {
   orchestrate,
   orchestrateAndFix,
   detectFramework,
-  detectPackageManager,
+  projectPackageManager,
   resolveMaxAttempts,
   resolveMaxTokens,
   resolveMaxToolRequests,
@@ -78,7 +78,7 @@ program
       loadProjectEnv(cwd);
       const timeoutSeconds = parseTimeout(opts.timeout);
       const framework = detectFramework(cwd);
-      const packageManager = detectPackageManager(cwd);
+      const packageManager = projectPackageManager(cwd);
 
       console.log(`\n🔍 BugZero — Analyzing project`);
       console.log(`   Path:      ${cwd}`);
@@ -90,8 +90,11 @@ program
       const { build, lint, test } = await orchestrate({ cwd, timeoutSeconds, aiReport: opts.aiReport });
 
       console.log("── Pipeline Summary ───────────────────────────");
-      const label = (r: { success: boolean; skipped?: boolean; disabled?: boolean }) => {
-        if (r.skipped) return r.disabled ? "⏭️  Skipped (turned off in .bugzerorc)" : "⏭️  Skipped (no script)";
+      const label = (r: { success: boolean; skipped?: boolean; disabled?: boolean; noCommand?: boolean }) => {
+        if (r.skipped) {
+          if (r.disabled) return "⏭️  Skipped (turned off in .bugzerorc)";
+          return r.noCommand ? "⏭️  Skipped (no command set)" : "⏭️  Skipped (no script)";
+        }
         return r.success ? "✅ Passed" : "❌ Failed (see report)";
       };
       console.log(`   Build: ${label(build)}`);
@@ -167,7 +170,7 @@ program
         approve = createApprovalHandler({ input: process.stdin, output: process.stderr });
       }
       const framework = detectFramework(cwd);
-      const packageManager = detectPackageManager(cwd);
+      const packageManager = projectPackageManager(cwd);
 
       console.log(`\n🤖 BugZero Fix`);
       console.log(`   Path:        ${cwd}`);

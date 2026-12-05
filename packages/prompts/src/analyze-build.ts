@@ -15,6 +15,9 @@ const MAX_LOG_CHARS = 20_000;
 const MAX_FILE_CHARS = 20_000;
 const MAX_CONTEXT_CHARS = 60_000;
 
+/** The kinds of file shown to the model whenever an error names one, as they always have been. */
+const CONTEXT_EXTENSIONS = /\.(?:tsx?|jsx?|json|css|html)$/i;
+
 /**
  * Shortens very long log output by keeping its beginning (where the first
  * errors usually are) and its end (where summaries usually are), dropping the
@@ -83,8 +86,8 @@ function getContextFiles(logs: string, cwd: string, rules: ProtectedPathRules): 
     candidates.add(match[1].trim());
   }
 
-  // Heuristic 4: Fallback to matching relative paths with code extensions
-  const fallbackRegex = /(?:[a-zA-Z]:)?[a-zA-Z0-9_\-\/\\.]+\.(?:tsx?|jsx?|json|css|html|js|jsx)/g;
+  // Heuristic 4: Fallback to matching relative paths with a file extension, whatever the language
+  const fallbackRegex = /(?:[a-zA-Z]:)?[a-zA-Z0-9_\-\/\\.]+\.[A-Za-z0-9]{1,10}/g;
   const fallbackMatches = logs.match(fallbackRegex) || [];
   for (const m of fallbackMatches) {
     candidates.add(m.trim());
@@ -124,10 +127,20 @@ function getContextFiles(logs: string, cwd: string, rules: ProtectedPathRules): 
     if (projectRelativePaths(cwd, filePath).some((rel) => rules.secretBlockedBy(rel) !== undefined)) return;
     if (processedFiles.has(filePath)) return;
     if (context.length >= MAX_CONTEXT_CHARS) return;
+    // Files of the kinds listed in CONTEXT_EXTENSIONS have always been shown. Any other file an error names is
+    // shown too, but not if it is one BugZero keeps away from the model or never edits (lockfiles, CI
+    // configuration, build output, the project's `protect` list), nor if it is not text.
+    const ordinary = CONTEXT_EXTENSIONS.test(filePath);
+    if (!ordinary) {
+      const paths = projectRelativePaths(cwd, filePath);
+      if (paths.some((rel) => rules.readBlockedBy(rel) !== undefined || rules.editBlockedBy(rel) !== undefined)) return;
+    }
     processedFiles.add(filePath);
 
     try {
-      let content = fs.readFileSync(filePath, "utf-8");
+      const bytes = fs.readFileSync(filePath);
+      if (!ordinary && bytes.includes(0)) return;
+      let content = bytes.toString("utf-8");
       if (content.length > MAX_FILE_CHARS) {
         const omitted = content.length - MAX_FILE_CHARS;
         content = `${content.slice(0, MAX_FILE_CHARS)}\n... [file truncated: ${omitted} more characters not shown]`;

@@ -1,5 +1,6 @@
 export * from "./framework-detector";
 export * from "./orchestrator";
+export { projectPackageManager } from "./project-check";
 export {
   resolveFocusTests,
   resolveMaxAttempts,

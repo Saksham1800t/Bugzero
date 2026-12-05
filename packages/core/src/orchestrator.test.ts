@@ -813,3 +813,81 @@ describe("a settings file that cannot be used", () => {
     expect(fs.existsSync(path.join(projectDir, REPORT_FILENAME))).toBe(false);
   });
 });
+
+describe("a folder with no package.json", () => {
+  let projectDir: string;
+  const passed = { success: true, output: "" };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-no-package-test-"));
+    mockRunBuild.mockResolvedValue(passed);
+    mockRunLint.mockResolvedValue({ ...passed, skipped: true, noCommand: true });
+    mockRunTests.mockResolvedValue({ ...passed, skipped: true, noCommand: true });
+    mockRunValidationPipeline.mockResolvedValue({ success: true, step: "none", output: "" });
+    mockRunRepairWorkflow.mockResolvedValue({ success: true, attempts: 1, logs: "", promptTokens: 0, completionTokens: 0 });
+    mockInvoke.mockResolvedValue({ content: "AI REPORT", model: "m" });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  const configure = (config: object) => fs.writeFileSync(path.join(projectDir, ".bugzerorc"), JSON.stringify(config));
+
+  it.each([
+    ["hunt", () => orchestrate({ cwd: projectDir })],
+    ["rescue", () => orchestrateAndFix({ cwd: projectDir })],
+  ])("is refused by %s without commands, naming both ways forward", async (_name, run) => {
+    await expect(run()).rejects.toThrow("No package.json found");
+    await expect(run()).rejects.toThrow('"commands" in .bugzerorc');
+    expect(mockRunBuild).not.toHaveBeenCalled();
+    expect(mockRunValidationPipeline).not.toHaveBeenCalled();
+  });
+
+  it("is refused when every command is turned off", async () => {
+    configure({ commands: { build: false, lint: false, test: false } });
+
+    await expect(orchestrate({ cwd: projectDir })).rejects.toThrow("No package.json found");
+  });
+
+  it("is checked by hunt once a command is set", async () => {
+    configure({ commands: { build: "make" } });
+
+    const { build, lint } = await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(build.success).toBe(true);
+    expect(lint).toMatchObject({ skipped: true, noCommand: true });
+    expect(mockRunBuild).toHaveBeenCalledWith(projectDir, { timeoutMs: undefined, commands: { build: "make" } });
+  });
+
+  it("is reported by hunt with steps that have no command, not steps that have no script", async () => {
+    configure({ commands: { build: "make" } });
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    const report = fs.readFileSync(path.join(projectDir, REPORT_FILENAME), "utf-8");
+    expect(report).toContain("**Lint:** ⏭️ Skipped (no command set)");
+    expect(report).not.toContain("no script defined");
+  });
+
+  it("is repaired by rescue once a command is set", async () => {
+    configure({ commands: { build: "make" } });
+    mockRunValidationPipeline.mockResolvedValue({ success: false, step: "build", output: "error: broken" });
+
+    const result = await orchestrateAndFix({ cwd: projectDir });
+
+    expect(result.success).toBe(true);
+    expect(mockRunRepairWorkflow.mock.calls[0][0].commands).toEqual({ build: "make" });
+  });
+
+  it("is not announced as a command list before it is accepted", async () => {
+    configure({ commands: { build: false } });
+
+    await expect(orchestrate({ cwd: projectDir })).rejects.toThrow();
+
+    expect(vi.mocked(console.log).mock.calls.flat().join(" ")).not.toContain("Commands from .bugzerorc");
+  });
+});

@@ -147,6 +147,41 @@ console.log(name + " ok");
     expect(result).toMatchObject({ success: false, timedOut: true });
   });
 
+  describe("in a folder with no package.json", () => {
+    it("runs the commands that are set and says that the others have none", async () => {
+      const result = await runValidationPipeline(dir, { commands: { test: "node step.js my-test" } });
+
+      expect(result.success).toBe(true);
+      expect(ran()).toEqual(["my-test"]);
+      expect(logged()).toContain('Skipping build: no command for it in .bugzerorc.');
+      expect(logged()).not.toContain("package.json");
+    });
+
+    it("marks a step with no command, so reports do not blame a missing script", async () => {
+      expect(await runBuild(dir, { commands: { test: "node step.js my-test" } })).toEqual({
+        success: true,
+        output: "",
+        skipped: true,
+        noCommand: true,
+      });
+    });
+
+    it("still stops at the first failing command", async () => {
+      const result = await runValidationPipeline(dir, {
+        commands: { build: "node step.js my-build", lint: "node step.js my-lint fail", test: "node step.js my-test" },
+      });
+
+      expect(result).toMatchObject({ success: false, step: "lint" });
+      expect(ran()).toEqual(["my-build", "my-lint"]);
+    });
+
+    it("warns when there is nothing to run", async () => {
+      await runValidationPipeline(dir, { commands: { build: false } });
+
+      expect(vi.mocked(console.warn).mock.calls.flat().join(" ")).toContain("nothing to validate");
+    });
+  });
+
   describe("re-running only the failing tests", () => {
     beforeEach(() => {
       withScripts({ test: "node step.js script-test" });

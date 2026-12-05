@@ -1,6 +1,6 @@
 import { runBuild } from "./build";
 import { runLint } from "./lint";
-import { readScripts, type StepOptions } from "./scripts";
+import { hasPackageJson, readScripts, type StepOptions } from "./scripts";
 import { runTests } from "./test";
 
 export interface PipelineResult {
@@ -28,6 +28,7 @@ export async function runValidationPipeline(
 ): Promise<PipelineResult> {
   const targetCwd = cwd ?? process.cwd();
   const scripts = readScripts(targetCwd);
+  const nodeProject = hasPackageJson(targetCwd);
 
   let ranAnyStep = false;
   let turnedOff = false;
@@ -40,7 +41,11 @@ export async function runValidationPipeline(
       continue;
     }
     if (command === undefined && !scripts.includes(step)) {
-      console.log(`[BugZero] Skipping ${label}: no "${step}" script in package.json.`);
+      console.log(
+        nodeProject
+          ? `[BugZero] Skipping ${label}: no "${step}" script in package.json.`
+          : `[BugZero] Skipping ${label}: no command for it in .bugzerorc.`
+      );
       continue;
     }
 
@@ -56,7 +61,9 @@ export async function runValidationPipeline(
     console.warn(
       turnedOff
         ? "[BugZero] Every step is turned off or has no script — nothing to validate."
-        : "[BugZero] No build, lint, or test scripts found in package.json — nothing to validate."
+        : nodeProject
+          ? "[BugZero] No build, lint, or test scripts found in package.json — nothing to validate."
+          : "[BugZero] No build, lint, or test commands set in .bugzerorc — nothing to validate."
     );
   }
 
