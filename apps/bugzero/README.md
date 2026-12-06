@@ -111,7 +111,7 @@ bugzero rescue
 - **Framework detection.** Identifies Next.js, NestJS, Vite, Remix, Astro, SvelteKit, Nuxt, Angular, Create React App, or a plain TypeScript project from its config files and dependencies, and shows the result in the run banner.
 - **Package manager detection.** Runs build, lint, and test with the tool your project actually uses — npm, pnpm, yarn, or bun. It checks the `packageManager` field in `package.json` first, then `pnpm-workspace.yaml` or a lockfile, and falls back to npm.
 - **Script-aware validation.** Only runs the build, lint, and test scripts your `package.json` actually defines. A missing script is reported as skipped rather than failed, so a project without a `lint` script no longer shows a false lint failure. You can also give any step [your own command](#your-own-commands). Pointing `--path` at a directory with no `package.json` stops immediately with a clear error, unless `.bugzerorc` gives it [a command to run](#your-own-commands).
-- **Error parsing.** Recognizes TypeScript compiler errors (file, line, column, message), ESLint errors, Jest failures, pytest failures and Go compiler and test errors to classify what broke and how many errors were found. Output in any other format is still passed to the model as raw logs.
+- **Error parsing.** Recognizes TypeScript compiler errors (file, line, column, message), ESLint errors, Jest failures, pytest failures and Go and Rust compiler and test errors to classify what broke and how many errors were found. Output in any other format is still passed to the model as raw logs.
 
 ### Integrations and output
 
@@ -391,6 +391,16 @@ A folder with a `go.mod` (or `go.work`) and no `package.json` is a Go project. B
 - If Go cannot be run (it is not installed, or not on your `PATH`), BugZero stops and says so.
 - A folder that also has a `go.mod` and Python files is treated as Go. A folder that also has a `package.json` is treated as Node.js, as before.
 - `go build`, `go vet` and `go test` output is understood: each compiler error counts as one error, and so does each failed test, so BugZero can tell when attempts are not getting anywhere and stop early.
+
+### Rust projects
+
+A folder with a `Cargo.toml` and no `package.json` is a Rust project. BugZero shows it as `rust`, and with no settings at all it checks it with `cargo check` and tests it with `cargo test`.
+
+- `cargo check` finds the same compiler errors as a build, much more quickly, which matters when a run goes round several times. To run a full build instead, set `{"commands": {"build": "cargo build"}}`.
+- There is no default lint step. To add one, set `commands`, for example `{"commands": {"lint": "cargo clippy"}}`. A command of your own replaces the default for that step, and `false` turns it off.
+- If cargo cannot be run (Rust is not installed, or not on your `PATH`), BugZero stops and says so.
+- A folder that also has a `Cargo.toml` and Python files is treated as Rust, and one that also has a `go.mod` as Go. A folder that also has a `package.json` is treated as Node.js, as before.
+- `rustc` and `cargo test` output is understood: each compiler error counts as one error (warnings do not), and so does each failed test, so BugZero can tell when attempts are not getting anywhere and stop early.
 
 ---
 

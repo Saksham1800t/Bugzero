@@ -68,6 +68,20 @@ describe("assertProject", () => {
     expect(() => assertProject(tmpDir, { build: "go build ./..." })).not.toThrow();
   });
 
+  it("tells the owner of a Rust project when cargo cannot be run", () => {
+    fs.writeFileSync(path.join(tmpDir, "Cargo.toml"), '[package]\nname = "hello"\n');
+
+    expect(() => assertProject(tmpDir)).toThrow("looks like a Rust project");
+    expect(() => assertProject(tmpDir)).toThrow("could not run cargo");
+    expect(() => assertProject(tmpDir)).toThrow('"commands" in .bugzerorc');
+  });
+
+  it("accepts a Rust project once it has a command", () => {
+    fs.writeFileSync(path.join(tmpDir, "Cargo.toml"), '[package]\nname = "hello"\n');
+
+    expect(() => assertProject(tmpDir, { test: "cargo nextest run" })).not.toThrow();
+  });
+
   it("says when pytest is set up but could not be run", () => {
     fs.writeFileSync(path.join(tmpDir, "pytest.ini"), "[pytest]\n");
 

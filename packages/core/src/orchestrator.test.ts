@@ -1045,3 +1045,33 @@ describe("a Go project", () => {
     expect(mockRunBuild.mock.calls[0][1].commands.build).toBe(false);
   });
 });
+
+describe("a Rust project", () => {
+  let projectDir: string;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-rust-project-test-"));
+    fs.writeFileSync(path.join(projectDir, "Cargo.toml"), '[package]\nname = "hello"\n');
+    mockDefaultProjectCommands.mockReturnValue({ kind: "Rust", commands: { build: "cargo check", test: "cargo test" } });
+    mockRunBuild.mockResolvedValue({ success: true, output: "" });
+    mockRunLint.mockResolvedValue({ success: true, output: "", skipped: true, noCommand: true });
+    mockRunTests.mockResolvedValue({ success: true, output: "" });
+    mockInvoke.mockResolvedValue({ content: "AI REPORT", model: "m" });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  it("is checked and tested by hunt with no settings, and says so", async () => {
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(mockRunBuild.mock.calls[0][1].commands).toEqual({ build: "cargo check", test: "cargo test" });
+    const logged = vi.mocked(console.log).mock.calls.flat().join("\n");
+    expect(logged).toContain("Rust project: running build with cargo check");
+    expect(logged).toContain("Rust project: running tests with cargo test");
+  });
+});

@@ -9,6 +9,14 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Rust projects.** A folder with `Cargo.toml` and no `package.json` is now recognised (`rust`). With no settings
+  it runs `cargo check` and `cargo test`. Your own `commands` replace either (for a full build, set
+  `"build": "cargo build"`), and no lint step runs by default. If cargo cannot be run, BugZero stops and says so.
+- `rustc` and `cargo test` output is understood: each compiler error (not warnings) and each failed test counts
+  as one error, so `rescue` can tell when attempts are making progress and stop early when they are not.
+
 ## [0.0.69] - 2026-12-06
 
 ### Added

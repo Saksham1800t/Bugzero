@@ -2,6 +2,7 @@ import {
   detectPackageManager,
   isGoProject,
   isPythonProject,
+  isRustProject,
   usesPytest,
   type PackageManager,
   type StepCommands,
@@ -23,6 +24,11 @@ export function assertProject(cwd: string, commands: StepCommands = {}): void {
   if (isGoProject(cwd)) {
     throw new Error(
       `No package.json found in ${cwd}. This looks like a Go project, but BugZero could not run the go command (is Go installed and on your PATH?). Install it, or set "commands" in .bugzerorc (see the README).`
+    );
+  }
+  if (isRustProject(cwd)) {
+    throw new Error(
+      `No package.json found in ${cwd}. This looks like a Rust project, but BugZero could not run cargo (is Rust installed and on your PATH?). Install it, or set "commands" in .bugzerorc (see the README).`
     );
   }
   if (isPythonProject(cwd)) {

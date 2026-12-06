@@ -26507,6 +26507,7 @@ var require_dist2 = __commonJS({
       defaultGoCommands: () => defaultGoCommands,
       defaultProjectCommands: () => defaultProjectCommands,
       defaultPythonCommands: () => defaultPythonCommands,
+      defaultRustCommands: () => defaultRustCommands,
       detectPackageManager: () => detectPackageManager2,
       detectTestRunner: () => detectTestRunner,
       findFailingTestFiles: () => findFailingTestFiles,
@@ -26515,6 +26516,7 @@ var require_dist2 = __commonJS({
       hasPackageJson: () => hasPackageJson,
       isGoProject: () => isGoProject,
       isPythonProject: () => isPythonProject,
+      isRustProject: () => isRustProject,
       parseErrors: () => parseErrors,
       planFocusedTests: () => planFocusedTests,
       readScriptText: () => readScriptText,
@@ -26678,6 +26680,12 @@ var require_dist2 = __commonJS({
     var GO_TEST_FAIL_RE = /^--- FAIL: (\S+) \([\d.]+s\)$/;
     var GO_TEST_DETAIL_RE = /^\s+([^\s:]+\.go):(\d+): (.*)$/;
     var GO_OUTPUT_END_RE = /^(?:--- |=== |FAIL|ok\s|PASS|\?\s)/;
+    var RUST_ERROR_RE = /^error(?:\[(E\d+)\])?: (.+)$/;
+    var RUST_LOCATION_RE = /^\s*--> (.+?):(\d+):(\d+)\s*$/;
+    var RUST_SUMMARY_RE = /^(?:aborting due to|could not compile|test failed)/;
+    var RUST_TEST_FAIL_RE = /^test (.+?) \.\.\. FAILED$/;
+    var RUST_PANIC_OLD_RE = /panicked at '(.*)', (.+?):(\d+):(\d+)$/;
+    var RUST_PANIC_NEW_RE = /panicked at (.+?):(\d+):(\d+):?$/;
     var ANSI_RE = /\u001b\[[0-9;]*[A-Za-z]/g;
     function parseErrors(rawOutput) {
       const output = rawOutput.replace(/\r\n/g, "\n");
@@ -26755,6 +26763,52 @@ var require_dist2 = __commonJS({
           line: detail ? parseInt(detail[2], 10) : void 0,
           message: reason ? `${failed[1]}: ${reason}` : failed[1],
           raw: line
+        });
+      }
+      if (errors.length > 0) return errors;
+      const rustLines = output.replace(ANSI_RE, "").split("\n");
+      for (const [index, line] of rustLines.entries()) {
+        const error = line.match(RUST_ERROR_RE);
+        if (!error || RUST_SUMMARY_RE.test(error[2])) continue;
+        const place = rustLines.slice(index + 1, index + 3).map((next) => next.match(RUST_LOCATION_RE)).find(Boolean);
+        if (!error[1] && !place) continue;
+        errors.push({
+          type: "rust",
+          file: place?.[1],
+          line: place ? parseInt(place[2], 10) : void 0,
+          column: place ? parseInt(place[3], 10) : void 0,
+          message: error[1] ? `${error[1]}: ${error[2].trim()}` : error[2].trim(),
+          raw: line
+        });
+      }
+      if (errors.length > 0) return errors;
+      for (const [index, line] of rustLines.entries()) {
+        const failed = line.match(RUST_TEST_FAIL_RE);
+        if (!failed) continue;
+        const name = failed[1];
+        const start = rustLines.indexOf(`---- ${name} stdout ----`);
+        let file;
+        let lineNumber;
+        let column;
+        let reason;
+        if (start !== -1) {
+          for (const [offset, next] of rustLines.slice(start + 1, start + 40).entries()) {
+            if (next.startsWith("---- ") || next === "failures:") break;
+            const old = next.match(RUST_PANIC_OLD_RE);
+            const current = old ? null : next.match(RUST_PANIC_NEW_RE);
+            if (!old && !current) continue;
+            [file, lineNumber, column] = old ? [old[2], parseInt(old[3], 10), parseInt(old[4], 10)] : [current[1], parseInt(current[2], 10), parseInt(current[3], 10)];
+            reason = old ? old[1] : rustLines[start + 1 + offset + 1]?.trim();
+            break;
+          }
+        }
+        errors.push({
+          type: "rust",
+          file,
+          line: lineNumber,
+          column,
+          message: reason ? `${name}: ${reason}` : name,
+          raw: rustLines[index]
         });
       }
       if (errors.length > 0) return errors;
@@ -26930,6 +26984,20 @@ var require_dist2 = __commonJS({
       if (!(options.works ?? runsGo)("go")) return void 0;
       return { build: "go build ./...", test: "go test ./..." };
     }
+    var import_child_process4 = require("child_process");
+    var import_fs6 = __toESM2(require("fs"));
+    var import_path6 = __toESM2(require("path"));
+    function isRustProject(cwd = process.cwd()) {
+      return import_fs6.default.existsSync(import_path6.default.join(cwd, "Cargo.toml"));
+    }
+    function runsCargo(command) {
+      return (0, import_child_process4.spawnSync)(command, ["--version"], { stdio: "ignore", timeout: 1e4 }).status === 0;
+    }
+    function defaultRustCommands(cwd, options = {}) {
+      if (hasPackageJson(cwd) || !isRustProject(cwd)) return void 0;
+      if (!(options.works ?? runsCargo)("cargo")) return void 0;
+      return { build: "cargo check", test: "cargo test" };
+    }
     function only(commands, steps) {
       if (commands === void 0) return void 0;
       const kept = Object.fromEntries(Object.entries(commands).filter(([step]) => steps.includes(step)));
@@ -26940,6 +27008,8 @@ var require_dist2 = __commonJS({
       if (steps.includes("build") || steps.includes("test")) {
         const go = only(defaultGoCommands(cwd, options.go), steps);
         if (go) return { kind: "Go", commands: go };
+        const rust = only(defaultRustCommands(cwd, options.rust), steps);
+        if (rust) return { kind: "Rust", commands: rust };
       }
       if (steps.includes("test")) {
         const python = only(defaultPythonCommands(cwd, options.python), steps);
@@ -113422,6 +113492,7 @@ var require_dist14 = __commonJS({
       if (has("tsconfig.json")) return "typescript";
       if (!has("package.json")) {
         if ((0, import_analyzers.isGoProject)(cwd)) return "go";
+        if ((0, import_analyzers.isRustProject)(cwd)) return "rust";
         if ((0, import_analyzers.isPythonProject)(cwd)) return "python";
       }
       return "unknown";
@@ -113637,6 +113708,11 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       if ((0, import_analyzers2.isGoProject)(cwd)) {
         throw new Error(
           `No package.json found in ${cwd}. This looks like a Go project, but BugZero could not run the go command (is Go installed and on your PATH?). Install it, or set "commands" in .bugzerorc (see the README).`
+        );
+      }
+      if ((0, import_analyzers2.isRustProject)(cwd)) {
+        throw new Error(
+          `No package.json found in ${cwd}. This looks like a Rust project, but BugZero could not run cargo (is Rust installed and on your PATH?). Install it, or set "commands" in .bugzerorc (see the README).`
         );
       }
       if ((0, import_analyzers2.isPythonProject)(cwd)) {

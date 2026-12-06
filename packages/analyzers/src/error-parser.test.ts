@@ -340,3 +340,172 @@ describe("parseErrors with Go output", () => {
     expect(parseErrors(output)[0].type).toBe("typescript");
   });
 });
+
+describe("parseErrors with Rust output", () => {
+  const compileError = [
+    "   Compiling hello v0.1.0 (/work/hello)",
+    "error[E0425]: cannot find value `x` in this scope",
+    " --> src/main.rs:4:20",
+    "  |",
+    "4 |     println!(\"{}\", x);",
+    "  |                    ^ not found in this scope",
+    "",
+    "error[E0308]: mismatched types",
+    "  --> src/lib.rs:12:9",
+    "   |",
+    "12 |     let n: i32 = \"five\";",
+    "   |            ---   ^^^^^^ expected `i32`, found `&str`",
+    "",
+    "warning: unused variable: `y`",
+    " --> src/main.rs:2:9",
+    "",
+    "error: aborting due to 2 previous errors; 1 warning emitted",
+    "",
+    "Some errors have detailed explanations: E0308, E0425.",
+    "For more information about an error, try `rustc --explain E0308`.",
+    "error: could not compile `hello` (bin \"hello\") due to 2 previous errors; 1 warning emitted",
+  ].join("\n");
+
+  it("counts each compiler error, with its code and place, but not warnings or the summary", () => {
+    const errors = parseErrors(compileError);
+
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toMatchObject({
+      type: "rust",
+      file: "src/main.rs",
+      line: 4,
+      column: 20,
+      message: "E0425: cannot find value `x` in this scope",
+    });
+    expect(errors[1]).toMatchObject({ type: "rust", file: "src/lib.rs", line: 12, column: 9, message: "E0308: mismatched types" });
+  });
+
+  it("counts an error with a place but no code, such as a syntax error", () => {
+    const output = "error: expected one of `!` or `::`, found `}`\n --> src/main.rs:6:1\n  |\n6 | }";
+
+    expect(parseErrors(output)[0]).toMatchObject({
+      type: "rust",
+      file: "src/main.rs",
+      line: 6,
+      column: 1,
+      message: "expected one of `!` or `::`, found `}`",
+    });
+  });
+
+  it("counts an error with a code but no place", () => {
+    const errors = parseErrors("error[E0463]: can't find crate for `serde`");
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ type: "rust", message: "E0463: can't find crate for `serde`" });
+  });
+
+  it("does not take another tool's error: line for a Rust error", () => {
+    const errors = parseErrors("error: something went wrong\nerror: could not compile `hello` due to 1 previous error");
+
+    expect(errors[0].type).toBe("unknown");
+  });
+
+  it("reads Windows line endings, paths and colours", () => {
+    const output = compileError
+      .replace(/src\/main.rs/g, "src\\main.rs")
+      .replace(/error\[E0425\]/, "\u001b[1m\u001b[31merror[E0425]\u001b[0m")
+      .replace(/\n/g, "\r\n");
+
+    const errors = parseErrors(output);
+
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toMatchObject({ file: "src\\main.rs", line: 4 });
+  });
+
+  const failures = [
+    "running 3 tests",
+    "test tests::it_adds ... FAILED",
+    "test tests::it_subs ... ok",
+    "test tests::it_panics ... FAILED",
+    "",
+    "failures:",
+    "",
+    "---- tests::it_adds stdout ----",
+    "thread 'tests::it_adds' panicked at src/lib.rs:12:9:",
+    "assertion `left == right` failed",
+    "  left: 3",
+    " right: 4",
+    "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace",
+    "",
+    "---- tests::it_panics stdout ----",
+    "thread 'tests::it_panics' panicked at 'index out of bounds: the len is 3 but the index is 7', src/lib.rs:20:5",
+    "",
+    "failures:",
+    "    tests::it_adds",
+    "    tests::it_panics",
+    "",
+    "test result: FAILED. 1 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+    "",
+    "error: test failed, to rerun pass `--lib`",
+  ].join("\n");
+
+  it("counts each failed test, with where it panicked and why", () => {
+    const errors = parseErrors(failures);
+
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toMatchObject({
+      type: "rust",
+      file: "src/lib.rs",
+      line: 12,
+      column: 9,
+      message: "tests::it_adds: assertion `left == right` failed",
+    });
+    expect(errors[1]).toMatchObject({
+      type: "rust",
+      file: "src/lib.rs",
+      line: 20,
+      column: 5,
+      message: "tests::it_panics: index out of bounds: the len is 3 but the index is 7",
+    });
+  });
+
+  it("counts a failed doc test, whose name has spaces", () => {
+    const output = [
+      "test src/lib.rs - add (line 5) ... FAILED",
+      "",
+      "failures:",
+      "",
+      "---- src/lib.rs - add (line 5) stdout ----",
+      "Test executable failed (exit status: 101).",
+      "",
+      "failures:",
+      "    src/lib.rs - add (line 5)",
+    ].join("\n");
+
+    const errors = parseErrors(output);
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ type: "rust", message: "src/lib.rs - add (line 5)" });
+  });
+
+  it("counts a failed test that gave no reason", () => {
+    const errors = parseErrors("test tests::quiet ... FAILED\n\ntest result: FAILED. 0 passed; 1 failed");
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ type: "rust", message: "tests::quiet" });
+  });
+
+  it("prefers compiler errors when both appear", () => {
+    const errors = parseErrors(`${compileError}\ntest tests::it_adds ... FAILED`);
+
+    expect(errors).toHaveLength(2);
+    expect(errors[0].message).toContain("E0425");
+  });
+
+  it("leaves a passing run, which has nothing to parse, as no errors of this kind", () => {
+    const output = "running 2 tests\ntest a ... ok\ntest b ... ok\n\ntest result: ok. 2 passed; 0 failed";
+
+    expect(parseErrors(output).some((error) => error.type === "rust")).toBe(false);
+  });
+
+  it("still prefers the formats it knew before", () => {
+    const output = "src/a.ts(1,1): error TS2304: Cannot find name 'x'.\nerror[E0425]: cannot find value `x`\n --> src/main.rs:4:20";
+
+    expect(parseErrors(output)[0].type).toBe("typescript");
+  });
+});

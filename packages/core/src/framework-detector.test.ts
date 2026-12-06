@@ -123,3 +123,37 @@ describe("detectFramework for Go", () => {
     expect(detectFramework(tmpDir)).toBe("unknown");
   });
 });
+
+describe("detectFramework for Rust", () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-framework-rust-test-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("detects a folder with Cargo.toml as rust", () => {
+    writeFile(tmpDir, "Cargo.toml", '[package]\nname = "hello"\n');
+
+    expect(detectFramework(tmpDir)).toBe("rust");
+  });
+
+  it("puts go before rust, and rust before python", () => {
+    writeFile(tmpDir, "Cargo.toml", '[package]\nname = "hello"\n');
+    writeFile(tmpDir, "requirements.txt");
+    expect(detectFramework(tmpDir)).toBe("rust");
+
+    writeFile(tmpDir, "go.mod", "module example.com/hello\n");
+    expect(detectFramework(tmpDir)).toBe("go");
+  });
+
+  it("leaves a Node.js project alone", () => {
+    writeFile(tmpDir, "package.json", "{}");
+    writeFile(tmpDir, "Cargo.toml", '[package]\nname = "hello"\n');
+
+    expect(detectFramework(tmpDir)).toBe("unknown");
+  });
+});
