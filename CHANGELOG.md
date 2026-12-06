@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.71] - 2026-12-06
+
 ### Added
 
 - **Java projects.** A folder with `pom.xml` or a Gradle script and no `package.json` is now recognised (`java`).
