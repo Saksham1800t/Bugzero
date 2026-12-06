@@ -9,6 +9,16 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Java projects.** A folder with `pom.xml` or a Gradle script and no `package.json` is now recognised (`java`).
+  With no settings it compiles and tests with the project's `mvnw` or `gradlew` if it has one that runs, else `mvn`
+  or `gradle`. Your own `commands` replace either step, and no lint step runs by default. If no build tool can be
+  run, BugZero stops and says so.
+- `javac`, Maven and Gradle output is understood: each compiler error and each failed test counts as one error
+  (Maven's repeated compile errors are counted once), so `rescue` can tell when attempts are making progress and
+  stop early when they are not.
+
 ## [0.0.70] - 2026-12-06
 
 ### Added

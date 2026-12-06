@@ -37,6 +37,27 @@ const RUST_TEST_FAIL_RE = /^test (.+?) \.\.\. FAILED$/;
 const RUST_PANIC_OLD_RE = /panicked at '(.*)', (.+?):(\d+):(\d+)$/;
 const RUST_PANIC_NEW_RE = /panicked at (.+?):(\d+):(\d+):?$/;
 
+// javac, also as Gradle prints it: "/work/app/src/main/java/App.java:6: error: cannot find symbol", with the source
+// line, a caret and "  symbol:   method greet()" under it. Maven's compiler plugin writes the same error as
+// "[ERROR] /work/app/src/main/java/App.java:[6,9] cannot find symbol", and prints each one twice.
+const JAVAC_ERROR_RE = /^(.+?\.java):(\d+): error: (.+)$/;
+const MAVEN_COMPILE_RE = /^\[ERROR\] (.+?\.java):\[(\d+),(\d+)\] (.+)$/;
+const JAVA_SYMBOL_RE = /^\s*(?:\[ERROR\]\s*)?symbol:\s+(.+?)\s*$/;
+
+// Maven's summary of failed tests: "[ERROR] Failures: " or "[ERROR] Errors: ", then one "[ERROR]   Class.method:12 why"
+// line for each. The test's file is taken to be where Maven and Gradle read tests from.
+const MAVEN_TEST_HEADING_RE = /^\[ERROR\] (?:Failures|Errors): ?$/;
+const MAVEN_TEST_LINE_RE = /^\[ERROR\] {3}(\S+?)(?::(\d+))?(?:\s+(.*))?$/;
+
+// Gradle: "com.example.CalcTest > adds() FAILED", then "    org.opentest4j.AssertionFailedError: why at CalcTest.java:12".
+const GRADLE_TEST_FAIL_RE = /^(\S+) > (.+?) FAILED$/;
+const GRADLE_TEST_DETAIL_RE = /^\s+(\S+?)(?::\s(.*?))? at ([^\s:]+\.java):(\d+)\s*$/;
+
+/** Where Maven and Gradle look for the source of a test class, such as "com.example.CalcTest$Inner". */
+function javaTestFile(className: string): string {
+  return `src/test/java/${className.split("$")[0].replace(/\./g, "/")}.java`;
+}
+
 // eslint-disable-next-line no-control-regex
 const ANSI_RE = /\u001b\[[0-9;]*[A-Za-z]/g;
 
@@ -191,6 +212,78 @@ export function parseErrors(rawOutput: string): ParsedError[] {
       column,
       message: reason ? `${name}: ${reason}` : name,
       raw: rustLines[index],
+    });
+  }
+
+  if (errors.length > 0) return errors;
+
+  // --- Java compiler errors (javac, Maven, Gradle), each listed once ---
+  const javaLines = output.replace(ANSI_RE, "").split("\n");
+  const seen = new Set<string>();
+  for (const [index, line] of javaLines.entries()) {
+    const javac = line.match(JAVAC_ERROR_RE);
+    const maven = javac ? null : line.match(MAVEN_COMPILE_RE);
+    if (!javac && !maven) continue;
+
+    const file = (javac ?? maven)![1];
+    const lineNumber = parseInt((javac ?? maven)![2], 10);
+    const column = maven ? parseInt(maven[3], 10) : undefined;
+    const message = (javac ? javac[3] : maven![4]).trim();
+    const key = `${file}:${lineNumber}:${column ?? ""}:${message}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    let symbol: string | undefined;
+    for (const next of javaLines.slice(index + 1, index + 5)) {
+      if (JAVAC_ERROR_RE.test(next) || MAVEN_COMPILE_RE.test(next)) break;
+      symbol ??= next.match(JAVA_SYMBOL_RE)?.[1];
+    }
+    errors.push({
+      type: "java",
+      file,
+      line: lineNumber,
+      column,
+      message: symbol ? `${message} (${symbol})` : message,
+      raw: line,
+    });
+  }
+
+  if (errors.length > 0) return errors;
+
+  // --- Java test failures: one error for each failed test ---
+  for (const [index, line] of javaLines.entries()) {
+    if (!MAVEN_TEST_HEADING_RE.test(line)) continue;
+    for (const next of javaLines.slice(index + 1)) {
+      const failed = next.match(MAVEN_TEST_LINE_RE);
+      if (!failed) break;
+      const name = failed[1];
+      errors.push({
+        type: "java",
+        file: javaTestFile(name.slice(0, Math.max(name.lastIndexOf("."), 0))),
+        line: failed[2] ? parseInt(failed[2], 10) : undefined,
+        message: failed[3] ? `${name}: ${failed[3].trim()}` : name,
+        raw: next,
+      });
+    }
+  }
+
+  for (const [index, line] of javaLines.entries()) {
+    const failed = line.match(GRADLE_TEST_FAIL_RE);
+    if (!failed) continue;
+
+    let detail: RegExpMatchArray | null = null;
+    for (const next of javaLines.slice(index + 1, index + 8)) {
+      if (next.trim() === "") break;
+      detail ??= next.match(GRADLE_TEST_DETAIL_RE);
+    }
+    const name = `${failed[1]}.${failed[2].replace(/\(\)$/, "")}`;
+    const reason = detail ? (detail[2] ? `${detail[1]}: ${detail[2].trim()}` : detail[1]) : undefined;
+    errors.push({
+      type: "java",
+      file: javaTestFile(failed[1]),
+      line: detail ? parseInt(detail[4], 10) : undefined,
+      message: reason ? `${name}: ${reason}` : name,
+      raw: line,
     });
   }
 

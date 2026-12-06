@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { isGoProject, isPythonProject, isRustProject } from "@opspilot/analyzers";
+import { isGoProject, isJavaProject, isPythonProject, isRustProject } from "@opspilot/analyzers";
 
 export type Framework =
   | "nextjs"
@@ -15,6 +15,7 @@ export type Framework =
   | "typescript"
   | "go"
   | "rust"
+  | "java"
   | "python"
   | "unknown";
 
@@ -50,6 +51,7 @@ export function detectFramework(cwd: string = process.cwd()): Framework {
   if (!has("package.json")) {
     if (isGoProject(cwd)) return "go";
     if (isRustProject(cwd)) return "rust";
+    if (isJavaProject(cwd)) return "java";
     if (isPythonProject(cwd)) return "python";
   }
   return "unknown";

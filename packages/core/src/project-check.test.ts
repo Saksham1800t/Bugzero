@@ -82,6 +82,20 @@ describe("assertProject", () => {
     expect(() => assertProject(tmpDir, { test: "cargo nextest run" })).not.toThrow();
   });
 
+  it("tells the owner of a Java project when Maven or Gradle cannot be run", () => {
+    fs.writeFileSync(path.join(tmpDir, "pom.xml"), "<project/>");
+
+    expect(() => assertProject(tmpDir)).toThrow("looks like a Java project");
+    expect(() => assertProject(tmpDir)).toThrow("could not run Maven or Gradle");
+    expect(() => assertProject(tmpDir)).toThrow('"commands" in .bugzerorc');
+  });
+
+  it("accepts a Java project once it has a command", () => {
+    fs.writeFileSync(path.join(tmpDir, "build.gradle"), "");
+
+    expect(() => assertProject(tmpDir, { test: "gradle test" })).not.toThrow();
+  });
+
   it("says when pytest is set up but could not be run", () => {
     fs.writeFileSync(path.join(tmpDir, "pytest.ini"), "[pytest]\n");
 

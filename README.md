@@ -111,7 +111,7 @@ bugzero rescue
 - **Framework detection.** Identifies Next.js, NestJS, Vite, Remix, Astro, SvelteKit, Nuxt, Angular, Create React App, or a plain TypeScript project from its config files and dependencies, and shows the result in the run banner.
 - **Package manager detection.** Runs build, lint, and test with the tool your project actually uses — npm, pnpm, yarn, or bun. It checks the `packageManager` field in `package.json` first, then `pnpm-workspace.yaml` or a lockfile, and falls back to npm.
 - **Script-aware validation.** Only runs the build, lint, and test scripts your `package.json` actually defines. A missing script is reported as skipped rather than failed, so a project without a `lint` script no longer shows a false lint failure. You can also give any step [your own command](#your-own-commands). Pointing `--path` at a directory with no `package.json` stops immediately with a clear error, unless `.bugzerorc` gives it [a command to run](#your-own-commands).
-- **Error parsing.** Recognizes TypeScript compiler errors (file, line, column, message), ESLint errors, Jest failures, pytest failures and Go and Rust compiler and test errors to classify what broke and how many errors were found. Output in any other format is still passed to the model as raw logs.
+- **Error parsing.** Recognizes TypeScript compiler errors (file, line, column, message), ESLint errors, Jest failures, pytest failures and Go, Rust and Java compiler and test errors to classify what broke and how many errors were found. Output in any other format is still passed to the model as raw logs.
 
 ### Integrations and output
 
@@ -401,6 +401,18 @@ A folder with a `Cargo.toml` and no `package.json` is a Rust project. BugZero sh
 - If cargo cannot be run (Rust is not installed, or not on your `PATH`), BugZero stops and says so.
 - A folder that also has a `Cargo.toml` and Python files is treated as Rust, and one that also has a `go.mod` as Go. A folder that also has a `package.json` is treated as Node.js, as before.
 - `rustc` and `cargo test` output is understood: each compiler error counts as one error (warnings do not), and so does each failed test, so BugZero can tell when attempts are not getting anywhere and stop early.
+
+### Java projects
+
+A folder with a `pom.xml` (Maven) or a Gradle build script (`build.gradle`, `build.gradle.kts`, `settings.gradle`) and no `package.json` is a Java project. BugZero shows it as `java`, and with no settings at all it compiles the main and test code and then runs the tests.
+
+- With Maven it runs `mvn -B -q test-compile` and `mvn -B -q test`. With Gradle it runs `gradle --console=plain -q compileJava compileTestJava` and `gradle --console=plain test`.
+- The project's own wrapper is used when it has one that runs (`./mvnw` or `./gradlew`, `mvnw.cmd` or `gradlew.bat` on Windows), so the build uses the version the project pins. Otherwise `mvn` or `gradle` from your `PATH` is used. A wrapper that has never been run may download its Maven or Gradle first.
+- There is no default lint step. To add one, set `commands`, for example `{"commands": {"lint": "mvn -B -q checkstyle:check"}}`. A command of your own replaces the default for that step, and `false` turns it off.
+- If neither the wrapper nor the tool can be run (Java or the build tool is not installed, or not on your `PATH`), BugZero stops and says so.
+- A folder with both a `pom.xml` and a Gradle script uses Maven, or Gradle if Maven cannot be run. A folder that also has a `Cargo.toml` is treated as Rust, one that also has a `go.mod` as Go, and one that also has a `package.json` as Node.js, as before.
+- Android projects, whose Gradle tasks have other names, and Kotlin-only projects are not given defaults. Set `commands` for them.
+- `javac`, Maven and Gradle output is understood: each compiler error counts as one error (Maven prints each twice; BugZero counts it once), and so does each failed test, so BugZero can tell when attempts are not getting anywhere and stop early.
 
 ---
 

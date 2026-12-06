@@ -1,6 +1,7 @@
 import {
   detectPackageManager,
   isGoProject,
+  isJavaProject,
   isPythonProject,
   isRustProject,
   usesPytest,
@@ -29,6 +30,11 @@ export function assertProject(cwd: string, commands: StepCommands = {}): void {
   if (isRustProject(cwd)) {
     throw new Error(
       `No package.json found in ${cwd}. This looks like a Rust project, but BugZero could not run cargo (is Rust installed and on your PATH?). Install it, or set "commands" in .bugzerorc (see the README).`
+    );
+  }
+  if (isJavaProject(cwd)) {
+    throw new Error(
+      `No package.json found in ${cwd}. This looks like a Java project, but BugZero could not run Maven or Gradle (is it installed and on your PATH, with Java set up? A project's own mvnw or gradlew is used when it runs). Install it, or set "commands" in .bugzerorc (see the README).`
     );
   }
   if (isPythonProject(cwd)) {
