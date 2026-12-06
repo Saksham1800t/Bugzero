@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.69] - 2026-12-06
+
 ### Added
 
 - **Go projects.** A folder with `go.mod` or `go.work` and no `package.json` is now recognised (`go`). With no
