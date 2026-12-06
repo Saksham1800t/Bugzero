@@ -9,6 +9,14 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Go projects.** A folder with `go.mod` or `go.work` and no `package.json` is now recognised (`go`). With no
+  settings it runs `go build ./...` and `go test ./...`. Your own `commands` replace either, and no lint step
+  runs by default. If Go cannot be run, BugZero stops and says so.
+- `go build`, `go vet` and `go test` output is understood: each compiler error and each failed test counts as
+  one error, so `rescue` can tell when attempts are making progress and stop early when they are not.
+
 ## [0.0.68] - 2026-12-05
 
 ### Added

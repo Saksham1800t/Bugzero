@@ -26504,6 +26504,8 @@ var require_dist2 = __commonJS({
     var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
     var index_exports = {};
     __export2(index_exports, {
+      defaultGoCommands: () => defaultGoCommands,
+      defaultProjectCommands: () => defaultProjectCommands,
       defaultPythonCommands: () => defaultPythonCommands,
       detectPackageManager: () => detectPackageManager2,
       detectTestRunner: () => detectTestRunner,
@@ -26511,6 +26513,7 @@ var require_dist2 = __commonJS({
       findPython: () => findPython,
       getRunScriptCommand: () => getRunScriptCommand,
       hasPackageJson: () => hasPackageJson,
+      isGoProject: () => isGoProject,
       isPythonProject: () => isPythonProject,
       parseErrors: () => parseErrors,
       planFocusedTests: () => planFocusedTests,
@@ -26671,6 +26674,10 @@ var require_dist2 = __commonJS({
     var JEST_FAIL_RE = /● (.+)/g;
     var JEST_FILE_RE = /FAIL\s+([\w/\\.\-]+)/g;
     var PYTEST_LINE_RE = /^(?:FAILED|ERROR)[ \t]+(\S+?\.py)(?:::(.+?))?(?:[ \t]+-[ \t]+(.*))?$/gm;
+    var GO_COMPILE_RE = /^(?:vet: )?(?:\.[\\/])?([^\s:]+\.go):(\d+):(\d+): (.+)$/gm;
+    var GO_TEST_FAIL_RE = /^--- FAIL: (\S+) \([\d.]+s\)$/;
+    var GO_TEST_DETAIL_RE = /^\s+([^\s:]+\.go):(\d+): (.*)$/;
+    var GO_OUTPUT_END_RE = /^(?:--- |=== |FAIL|ok\s|PASS|\?\s)/;
     var ANSI_RE = /\u001b\[[0-9;]*[A-Za-z]/g;
     function parseErrors(rawOutput) {
       const output = rawOutput.replace(/\r\n/g, "\n");
@@ -26716,6 +26723,38 @@ var require_dist2 = __commonJS({
           file,
           message: `${test ?? file}${reason ? ` - ${reason.trim()}` : ""}`,
           raw
+        });
+      }
+      if (errors.length > 0) return errors;
+      for (const m of output.matchAll(GO_COMPILE_RE)) {
+        errors.push({
+          type: "go",
+          file: m[1],
+          line: parseInt(m[2], 10),
+          column: parseInt(m[3], 10),
+          message: m[4].trim(),
+          raw: m[0]
+        });
+      }
+      if (errors.length > 0) return errors;
+      const lines = output.split("\n");
+      for (const [index, line] of lines.entries()) {
+        const failed = line.match(GO_TEST_FAIL_RE);
+        if (!failed) continue;
+        let detail = null;
+        let panic;
+        for (const next of lines.slice(index + 1, index + 40)) {
+          if (GO_OUTPUT_END_RE.test(next)) break;
+          detail ??= next.match(GO_TEST_DETAIL_RE);
+          if (panic === void 0 && next.startsWith("panic: ")) panic = next.trim();
+        }
+        const reason = detail ? detail[3].trim() : panic;
+        errors.push({
+          type: "go",
+          file: detail?.[1],
+          line: detail ? parseInt(detail[2], 10) : void 0,
+          message: reason ? `${failed[1]}: ${reason}` : failed[1],
+          raw: line
         });
       }
       if (errors.length > 0) return errors;
@@ -26876,6 +26915,37 @@ var require_dist2 = __commonJS({
       const python = findPython(cwd, options);
       if (python === void 0 || !(options.pytestWorks ?? runsPytest)(python, cwd)) return void 0;
       return { test: `${python} -m pytest` };
+    }
+    var import_child_process3 = require("child_process");
+    var import_fs5 = __toESM2(require("fs"));
+    var import_path5 = __toESM2(require("path"));
+    function isGoProject(cwd = process.cwd()) {
+      return ["go.mod", "go.work"].some((file) => import_fs5.default.existsSync(import_path5.default.join(cwd, file)));
+    }
+    function runsGo(command) {
+      return (0, import_child_process3.spawnSync)(command, ["version"], { stdio: "ignore", timeout: 1e4 }).status === 0;
+    }
+    function defaultGoCommands(cwd, options = {}) {
+      if (hasPackageJson(cwd) || !isGoProject(cwd)) return void 0;
+      if (!(options.works ?? runsGo)("go")) return void 0;
+      return { build: "go build ./...", test: "go test ./..." };
+    }
+    function only(commands, steps) {
+      if (commands === void 0) return void 0;
+      const kept = Object.fromEntries(Object.entries(commands).filter(([step]) => steps.includes(step)));
+      return Object.keys(kept).length === 0 ? void 0 : kept;
+    }
+    function defaultProjectCommands(cwd, options = {}) {
+      const steps = options.steps ?? ["build", "lint", "test"];
+      if (steps.includes("build") || steps.includes("test")) {
+        const go = only(defaultGoCommands(cwd, options.go), steps);
+        if (go) return { kind: "Go", commands: go };
+      }
+      if (steps.includes("test")) {
+        const python = only(defaultPythonCommands(cwd, options.python), steps);
+        if (python) return { kind: "Python", commands: python };
+      }
+      return void 0;
     }
   }
 });
@@ -113350,7 +113420,10 @@ var require_dist14 = __commonJS({
         }
       }
       if (has("tsconfig.json")) return "typescript";
-      if (!has("package.json") && (0, import_analyzers.isPythonProject)(cwd)) return "python";
+      if (!has("package.json")) {
+        if ((0, import_analyzers.isGoProject)(cwd)) return "go";
+        if ((0, import_analyzers.isPythonProject)(cwd)) return "python";
+      }
       return "unknown";
     }
     var import_analyzers3 = require_dist2();
@@ -113561,6 +113634,11 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
     function assertProject(cwd, commands = {}) {
       if (hasPackageJson(cwd)) return;
       if (Object.values(commands).some((command) => typeof command === "string")) return;
+      if ((0, import_analyzers2.isGoProject)(cwd)) {
+        throw new Error(
+          `No package.json found in ${cwd}. This looks like a Go project, but BugZero could not run the go command (is Go installed and on your PATH?). Install it, or set "commands" in .bugzerorc (see the README).`
+        );
+      }
       if ((0, import_analyzers2.isPythonProject)(cwd)) {
         const why = (0, import_analyzers2.usesPytest)(cwd) ? "BugZero found pytest set up but could not run it (is it installed? A .venv or venv folder in the project is used when there is one). Install it, or" : "BugZero found no test setup it knows (pytest). To tell it how to check the project,";
         throw new Error(`No package.json found in ${cwd}. This looks like a Python project. ${why} set "commands" in .bugzerorc (see the README).`);
@@ -113588,18 +113666,20 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
     }
     function projectCommands(cwd, configured) {
       const own = resolveCommands(configured);
-      const defaults = own.test === void 0 ? (0, import_analyzers3.defaultPythonCommands)(cwd) ?? {} : {};
+      const wanted = ["build", "test"].filter((step) => own[step] === void 0);
+      const found = wanted.length === 0 ? void 0 : (0, import_analyzers3.defaultProjectCommands)(cwd, { steps: [...wanted] });
+      const defaults = found?.commands ?? {};
       const all = { ...defaults, ...own };
-      return { commands: Object.keys(all).length === 0 ? void 0 : all, own, defaults };
+      return { commands: Object.keys(all).length === 0 ? void 0 : all, own, defaults, kind: found?.kind };
     }
-    function announceCommands({ own, defaults }) {
+    function announceCommands({ own, defaults, kind }) {
       const steps = ["build", "lint", "test"];
       const listed = steps.filter((step) => own[step] !== void 0).map((step) => `${step}: ${own[step] === false ? "off" : own[step]}`);
       if (listed.length > 0) console.log(`[BugZero] Commands from .bugzerorc: ${listed.join(" | ")}`);
       for (const step of steps) {
         if (own[step] !== void 0 || defaults[step] === void 0) continue;
         console.log(
-          `[BugZero] Python project: running ${step === "test" ? "tests" : step} with ${defaults[step]} (a default; set "commands" in .bugzerorc to change it).`
+          `[BugZero] ${kind} project: running ${step === "test" ? "tests" : step} with ${defaults[step]} (a default; set "commands" in .bugzerorc to change it).`
         );
       }
     }

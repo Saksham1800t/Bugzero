@@ -91,3 +91,35 @@ describe("detectFramework for Python", () => {
     expect(detectFramework(tmpDir)).toBe("unknown");
   });
 });
+
+describe("detectFramework for Go", () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-framework-go-test-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("detects a folder with go.mod as go", () => {
+    writeFile(tmpDir, "go.mod", "module example.com/hello\n");
+
+    expect(detectFramework(tmpDir)).toBe("go");
+  });
+
+  it("prefers go over python for a folder that is both", () => {
+    writeFile(tmpDir, "go.mod", "module example.com/hello\n");
+    writeFile(tmpDir, "requirements.txt");
+
+    expect(detectFramework(tmpDir)).toBe("go");
+  });
+
+  it("leaves a Node.js project alone", () => {
+    writeFile(tmpDir, "package.json", "{}");
+    writeFile(tmpDir, "go.mod", "module example.com/hello\n");
+
+    expect(detectFramework(tmpDir)).toBe("unknown");
+  });
+});

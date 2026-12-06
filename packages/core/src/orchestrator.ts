@@ -4,7 +4,7 @@ import {
   runTests,
   parseErrors,
   runValidationPipeline,
-  defaultPythonCommands,
+  defaultProjectCommands,
   type StepCommands,
 } from "@opspilot/analyzers";
 import { previewAnalysisPrompt, runRepairWorkflow } from "@opspilot/agents";
@@ -70,6 +70,8 @@ interface ProjectCommands {
   own: StepCommands;
   /** BugZero's, for a kind of project it knows, for the steps `.bugzerorc` says nothing about */
   defaults: StepCommands;
+  /** The kind of project the defaults are for, such as "Go" */
+  kind?: string;
 }
 
 /**
@@ -78,14 +80,16 @@ interface ProjectCommands {
  */
 function projectCommands(cwd: string, configured: unknown): ProjectCommands {
   const own = resolveCommands(configured);
-  // Only the test step has a default, so there is nothing to look for when the project sets it.
-  const defaults = own.test === undefined ? (defaultPythonCommands(cwd) ?? {}) : {};
+  // Only build and test have defaults, and only for the ones the project leaves unset.
+  const wanted = (["build", "test"] as const).filter((step) => own[step] === undefined);
+  const found = wanted.length === 0 ? undefined : defaultProjectCommands(cwd, { steps: [...wanted] });
+  const defaults = found?.commands ?? {};
   const all = { ...defaults, ...own };
-  return { commands: Object.keys(all).length === 0 ? undefined : all, own, defaults };
+  return { commands: Object.keys(all).length === 0 ? undefined : all, own, defaults, kind: found?.kind };
 }
 
 /** Tells the person which commands replace the usual scripts. */
-function announceCommands({ own, defaults }: ProjectCommands): void {
+function announceCommands({ own, defaults, kind }: ProjectCommands): void {
   const steps = ["build", "lint", "test"] as const;
   const listed = steps
     .filter((step) => own[step] !== undefined)
@@ -95,7 +99,7 @@ function announceCommands({ own, defaults }: ProjectCommands): void {
   for (const step of steps) {
     if (own[step] !== undefined || defaults[step] === undefined) continue;
     console.log(
-      `[BugZero] Python project: running ${step === "test" ? "tests" : step} with ${defaults[step]} (a default; set "commands" in .bugzerorc to change it).`
+      `[BugZero] ${kind} project: running ${step === "test" ? "tests" : step} with ${defaults[step]} (a default; set "commands" in .bugzerorc to change it).`
     );
   }
 }

@@ -4,7 +4,7 @@ import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
-  mockDefaultPythonCommands,
+  mockDefaultProjectCommands,
   mockInvoke,
   mockRunValidationPipeline,
   mockRunRepairWorkflow,
@@ -13,7 +13,7 @@ const {
   mockRunLint,
   mockRunTests,
 } = vi.hoisted(() => ({
-  mockDefaultPythonCommands: vi.fn(),
+  mockDefaultProjectCommands: vi.fn(),
   mockInvoke: vi.fn(),
   mockPreviewAnalysisPrompt: vi.fn(),
   mockRunBuild: vi.fn(),
@@ -37,7 +37,7 @@ vi.mock("@opspilot/analyzers", async (importOriginal) => ({
   runTests: mockRunTests,
   parseErrors: () => [],
   runValidationPipeline: mockRunValidationPipeline,
-  defaultPythonCommands: mockDefaultPythonCommands,
+  defaultProjectCommands: mockDefaultProjectCommands,
 }));
 
 vi.mock("@opspilot/agents", () => ({
@@ -906,8 +906,8 @@ describe("a Python project", () => {
     projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-python-project-test-"));
     fs.writeFileSync(path.join(projectDir, "pytest.ini"), "[pytest]\n");
     // As the real one answers: a default for a folder that is not a Node.js project (pytest itself is not needed here).
-    mockDefaultPythonCommands.mockImplementation((cwd: string) =>
-      fs.existsSync(path.join(cwd, "package.json")) ? undefined : { test: "python -m pytest" }
+    mockDefaultProjectCommands.mockImplementation((cwd: string) =>
+      fs.existsSync(path.join(cwd, "package.json")) ? undefined : { kind: "Python", commands: { test: "python -m pytest" } }
     );
     mockRunBuild.mockResolvedValue({ success: true, output: "", skipped: true, noCommand: true });
     mockRunLint.mockResolvedValue({ success: true, output: "", skipped: true, noCommand: true });
@@ -960,12 +960,20 @@ describe("a Python project", () => {
     expect(logged()).not.toContain("Python project");
   });
 
-  it("does not look for a default at all when you set the test command yourself", async () => {
+  it("does not look for a default at all when you set every step it could provide", async () => {
+    configure({ commands: { build: "mypy .", test: "tox" } });
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(mockDefaultProjectCommands).not.toHaveBeenCalled();
+  });
+
+  it("looks only for the steps you left unset", async () => {
     configure({ commands: { test: "tox" } });
 
     await orchestrate({ cwd: projectDir, aiReport: false });
 
-    expect(mockDefaultPythonCommands).not.toHaveBeenCalled();
+    expect(mockDefaultProjectCommands).toHaveBeenCalledWith(projectDir, { steps: ["build"] });
   });
 
   it("is not tested at all when you turn the test step off", async () => {
@@ -983,5 +991,57 @@ describe("a Python project", () => {
 
     expect(mockRunTests.mock.calls[0][1].commands).toBeUndefined();
     expect(logged()).not.toContain("Python project");
+  });
+});
+
+describe("a Go project", () => {
+  let projectDir: string;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-go-project-test-"));
+    fs.writeFileSync(path.join(projectDir, "go.mod"), "module example.com/hello\n");
+    mockDefaultProjectCommands.mockReturnValue({ kind: "Go", commands: { build: "go build ./...", test: "go test ./..." } });
+    mockRunBuild.mockResolvedValue({ success: true, output: "" });
+    mockRunLint.mockResolvedValue({ success: true, output: "", skipped: true, noCommand: true });
+    mockRunTests.mockResolvedValue({ success: true, output: "" });
+    mockInvoke.mockResolvedValue({ content: "AI REPORT", model: "m" });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  const configure = (config: object) => fs.writeFileSync(path.join(projectDir, ".bugzerorc"), JSON.stringify(config));
+  const logged = () => vi.mocked(console.log).mock.calls.flat().join("\n");
+
+  it("is built and tested by hunt with no settings, and says so", async () => {
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(mockRunBuild.mock.calls[0][1].commands).toEqual({ build: "go build ./...", test: "go test ./..." });
+    expect(logged()).toContain("Go project: running build with go build ./...");
+    expect(logged()).toContain("Go project: running tests with go test ./...");
+  });
+
+  it("takes your own command over the default for that step only", async () => {
+    configure({ commands: { build: "go build -race ./..." } });
+    mockDefaultProjectCommands.mockReturnValue({ kind: "Go", commands: { test: "go test ./..." } });
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(mockRunBuild.mock.calls[0][1].commands).toEqual({ build: "go build -race ./...", test: "go test ./..." });
+    expect(logged()).toContain("Commands from .bugzerorc: build: go build -race ./...");
+    expect(logged()).not.toContain("Go project: running build");
+  });
+
+  it("is not built when you turn the build step off", async () => {
+    configure({ commands: { build: false } });
+    mockDefaultProjectCommands.mockReturnValue({ kind: "Go", commands: { test: "go test ./..." } });
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(mockRunBuild.mock.calls[0][1].commands.build).toBe(false);
   });
 });

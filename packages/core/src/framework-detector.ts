@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { isPythonProject } from "@opspilot/analyzers";
+import { isGoProject, isPythonProject } from "@opspilot/analyzers";
 
 export type Framework =
   | "nextjs"
@@ -13,6 +13,7 @@ export type Framework =
   | "angular"
   | "create-react-app"
   | "typescript"
+  | "go"
   | "python"
   | "unknown";
 
@@ -45,6 +46,9 @@ export function detectFramework(cwd: string = process.cwd()): Framework {
   }
 
   if (has("tsconfig.json")) return "typescript";
-  if (!has("package.json") && isPythonProject(cwd)) return "python";
+  if (!has("package.json")) {
+    if (isGoProject(cwd)) return "go";
+    if (isPythonProject(cwd)) return "python";
+  }
   return "unknown";
 }

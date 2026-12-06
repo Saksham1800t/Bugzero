@@ -111,7 +111,7 @@ bugzero rescue
 - **Framework detection.** Identifies Next.js, NestJS, Vite, Remix, Astro, SvelteKit, Nuxt, Angular, Create React App, or a plain TypeScript project from its config files and dependencies, and shows the result in the run banner.
 - **Package manager detection.** Runs build, lint, and test with the tool your project actually uses — npm, pnpm, yarn, or bun. It checks the `packageManager` field in `package.json` first, then `pnpm-workspace.yaml` or a lockfile, and falls back to npm.
 - **Script-aware validation.** Only runs the build, lint, and test scripts your `package.json` actually defines. A missing script is reported as skipped rather than failed, so a project without a `lint` script no longer shows a false lint failure. You can also give any step [your own command](#your-own-commands). Pointing `--path` at a directory with no `package.json` stops immediately with a clear error, unless `.bugzerorc` gives it [a command to run](#your-own-commands).
-- **Error parsing.** Recognizes TypeScript compiler errors (file, line, column, message), ESLint errors, Jest failures and pytest failures to classify what broke and how many errors were found. Output in any other format is still passed to the model as raw logs.
+- **Error parsing.** Recognizes TypeScript compiler errors (file, line, column, message), ESLint errors, Jest failures, pytest failures and Go compiler and test errors to classify what broke and how many errors were found. Output in any other format is still passed to the model as raw logs.
 
 ### Integrations and output
 
@@ -382,6 +382,15 @@ A folder with a `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt` (o
 - If pytest is set up but cannot be run (it is not installed), BugZero stops and says so, rather than asking the model to fix a missing install.
 - A folder that also has a `package.json` is treated as a Node.js project, as before.
 - pytest output is understood: each failed test, and each file that could not be imported, counts as one error. That lets BugZero stop early when attempts are not getting anywhere. Re-running only the failing test files between attempts is still for Jest and Vitest.
+
+### Go projects
+
+A folder with a `go.mod` (or `go.work`) and no `package.json` is a Go project. BugZero shows it as `go`, and with no settings at all it builds it with `go build ./...` and tests it with `go test ./...`.
+
+- There is no default lint step. To add one, set `commands`, for example `{"commands": {"lint": "go vet ./..."}}`. A command of your own replaces the default for that step, and `false` turns it off.
+- If Go cannot be run (it is not installed, or not on your `PATH`), BugZero stops and says so.
+- A folder that also has a `go.mod` and Python files is treated as Go. A folder that also has a `package.json` is treated as Node.js, as before.
+- `go build`, `go vet` and `go test` output is understood: each compiler error counts as one error, and so does each failed test, so BugZero can tell when attempts are not getting anywhere and stop early.
 
 ---
 

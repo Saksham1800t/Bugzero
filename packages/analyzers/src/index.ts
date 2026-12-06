@@ -7,4 +7,6 @@ export * from "./pipeline";
 export * from "./package-manager";
 export * from "./scripts";
 export * from "./focused-tests";
-export * from "./python";
+export * from "./python";
+export * from "./go";
+export * from "./project-kinds";

@@ -1,5 +1,6 @@
 import {
   detectPackageManager,
+  isGoProject,
   isPythonProject,
   usesPytest,
   type PackageManager,
@@ -19,6 +20,11 @@ export function assertProject(cwd: string, commands: StepCommands = {}): void {
   if (hasPackageJson(cwd)) return;
   if (Object.values(commands).some((command) => typeof command === "string")) return;
 
+  if (isGoProject(cwd)) {
+    throw new Error(
+      `No package.json found in ${cwd}. This looks like a Go project, but BugZero could not run the go command (is Go installed and on your PATH?). Install it, or set "commands" in .bugzerorc (see the README).`
+    );
+  }
   if (isPythonProject(cwd)) {
     const why = usesPytest(cwd)
       ? "BugZero found pytest set up but could not run it (is it installed? A .venv or venv folder in the project is used when there is one). Install it, or"

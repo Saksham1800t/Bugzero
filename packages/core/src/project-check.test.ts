@@ -54,6 +54,20 @@ describe("assertProject", () => {
     expect(() => assertProject(tmpDir)).toThrow('"commands" in .bugzerorc');
   });
 
+  it("tells the owner of a Go project when Go cannot be run", () => {
+    fs.writeFileSync(path.join(tmpDir, "go.mod"), "module example.com/hello\n");
+
+    expect(() => assertProject(tmpDir)).toThrow("looks like a Go project");
+    expect(() => assertProject(tmpDir)).toThrow("could not run the go command");
+    expect(() => assertProject(tmpDir)).toThrow('"commands" in .bugzerorc');
+  });
+
+  it("accepts a Go project once it has a command", () => {
+    fs.writeFileSync(path.join(tmpDir, "go.mod"), "module example.com/hello\n");
+
+    expect(() => assertProject(tmpDir, { build: "go build ./..." })).not.toThrow();
+  });
+
   it("says when pytest is set up but could not be run", () => {
     fs.writeFileSync(path.join(tmpDir, "pytest.ini"), "[pytest]\n");
 

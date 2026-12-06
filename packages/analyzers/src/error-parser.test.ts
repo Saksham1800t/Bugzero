@@ -205,3 +205,138 @@ describe("parseErrors with pytest output", () => {
     expect(parseErrors(output)[0].type).toBe("typescript");
   });
 });
+
+describe("parseErrors with Go output", () => {
+  it("counts each compiler error of go build, with its place", () => {
+    const output = [
+      "# example.com/hello",
+      "./main.go:8:2: undefined: greet",
+      './main.go:12:15: cannot use "x" (untyped string constant) as int value in argument to add',
+      "pkg/util/util.go:3:1: syntax error: unexpected }",
+    ].join("\n");
+
+    const errors = parseErrors(output);
+
+    expect(errors).toHaveLength(3);
+    expect(errors[0]).toMatchObject({ type: "go", file: "main.go", line: 8, column: 2, message: "undefined: greet" });
+    expect(errors[1]).toMatchObject({ type: "go", file: "main.go", line: 12, column: 15 });
+    expect(errors[2]).toMatchObject({ type: "go", file: "pkg/util/util.go", line: 3, message: "syntax error: unexpected }" });
+  });
+
+  it("reads Windows paths and line endings", () => {
+    const output = "# example.com/hello\r\n.\\main.go:8:2: undefined: greet\r\n";
+
+    expect(parseErrors(output)[0]).toMatchObject({ type: "go", file: "main.go", line: 8, message: "undefined: greet" });
+  });
+
+  it("counts the errors of go vet, which come with a prefix on older versions", () => {
+    const output = [
+      "# example.com/hello",
+      './main.go:7:2: fmt.Printf format %d has arg "x" of wrong type string',
+      "vet: ./util.go:4:6: declared and not used: unused",
+    ].join("\n");
+
+    const errors = parseErrors(output);
+
+    expect(errors).toHaveLength(2);
+    expect(errors[1]).toMatchObject({ type: "go", file: "util.go", line: 4, message: "declared and not used: unused" });
+  });
+
+  it("counts a test file that does not compile as compile errors, not as a failed test", () => {
+    const output = [
+      "# example.com/hello [example.com/hello.test]",
+      "./hello_test.go:9:14: undefined: Add",
+      "FAIL\texample.com/hello [build failed]",
+      "FAIL",
+    ].join("\n");
+
+    const errors = parseErrors(output);
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ type: "go", file: "hello_test.go", line: 9, message: "undefined: Add" });
+  });
+
+  it("counts each failed test, with the line that says why", () => {
+    const output = [
+      "=== RUN   TestAdd",
+      "--- FAIL: TestAdd (0.00s)",
+      "    math_test.go:9: Add(1, 2) = 3, want 4",
+      "=== RUN   TestSub",
+      "--- FAIL: TestSub (0.00s)",
+      "    math_test.go:15: Sub(5, 3) = 1, want 2",
+      "FAIL",
+      "FAIL\texample.com/math\t0.004s",
+      "FAIL",
+    ].join("\n");
+
+    const errors = parseErrors(output);
+
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toMatchObject({
+      type: "go",
+      file: "math_test.go",
+      line: 9,
+      message: "TestAdd: Add(1, 2) = 3, want 4",
+    });
+    expect(errors[1]).toMatchObject({ type: "go", file: "math_test.go", line: 15, message: "TestSub: Sub(5, 3) = 1, want 2" });
+  });
+
+  it("counts a failed test with subtests once", () => {
+    const output = [
+      "--- FAIL: TestTable (0.00s)",
+      "    --- FAIL: TestTable/negative (0.00s)",
+      "        table_test.go:21: got -1, want 1",
+      "FAIL",
+      "FAIL\texample.com/table\t0.003s",
+    ].join("\n");
+
+    const errors = parseErrors(output);
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0].message).toContain("TestTable");
+  });
+
+  it("counts a test that panicked, with the panic as the reason", () => {
+    const output = [
+      "--- FAIL: TestIndex (0.00s)",
+      "panic: runtime error: index out of range [3] with length 3 [recovered]",
+      "\tpanic: runtime error: index out of range [3] with length 3",
+      "",
+      "goroutine 7 [running]:",
+      "FAIL\texample.com/idx\t0.005s",
+    ].join("\n");
+
+    const errors = parseErrors(output);
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({
+      type: "go",
+      message: "TestIndex: panic: runtime error: index out of range [3] with length 3 [recovered]",
+    });
+  });
+
+  it("counts a failed test that gave no reason", () => {
+    const errors = parseErrors("--- FAIL: TestQuiet (0.01s)\nFAIL\nFAIL\texample.com/q\t0.01s");
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ type: "go", message: "TestQuiet" });
+  });
+
+  it("does not take other tools' file:line:column text for compiler errors", () => {
+    const errors = parseErrors("see notes.txt:3:4: nothing to do with Go");
+
+    expect(errors[0].type).toBe("unknown");
+  });
+
+  it("leaves a passing run, which has nothing to parse, as no errors of this kind", () => {
+    const output = "ok  \texample.com/math\t0.004s\nPASS";
+
+    expect(parseErrors(output).some((error) => error.type === "go")).toBe(false);
+  });
+
+  it("still prefers the formats it knew before", () => {
+    const output = "src/a.ts(1,1): error TS2304: Cannot find name 'x'.\n./main.go:8:2: undefined: greet";
+
+    expect(parseErrors(output)[0].type).toBe("typescript");
+  });
+});
