@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.72] - 2026-12-09
+
 ### Security
 
 - A project's `.env` can no longer change where BugZero's requests go. Before, a `.env` that set a proxy and
