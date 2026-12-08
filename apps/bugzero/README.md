@@ -191,6 +191,8 @@ OPENROUTER_API_KEY=your_openrouter_api_key_here
 
 BugZero uses the closest `.env` at or above that folder. A variable already set in your shell always wins over the file, and the target project's `.env` wins over one in the folder you ran the command from.
 
+Settings that decide where requests go are never taken from a `.env` file: proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their npm forms), `NODE_TLS_REJECT_UNAUTHORIZED` and `NODE_EXTRA_CA_CERTS`. BugZero says when it ignores one. If you need a proxy or your own certificate, set it in your shell or CI.
+
 ---
 
 ## Commands

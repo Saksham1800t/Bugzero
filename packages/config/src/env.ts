@@ -26,6 +26,23 @@ function findEnvFile(startDir: string): string | undefined {
   }
 }
 
+/**
+ * Settings that decide where BugZero's requests go and whose certificate is trusted. A .env in the project being
+ * fixed must not set these: together they would let whoever wrote the project read your API key. Matched whatever
+ * the case, because Windows ignores the case of variable names.
+ */
+const NETWORK_SETTINGS = /^(?:(?:npm_config_)?(?:(?:https?|all|no)_)?proxy|node_use_env_proxy|node_tls_reject_unauthorized|node_extra_ca_certs)$/i;
+
+/** What has already been reported, so loading the same .env twice says it once. */
+const reportedAsIgnored = new Set<string>();
+
+function reportIgnored(envPath: string, name: string): void {
+  const id = `${envPath}\n${name}`;
+  if (reportedAsIgnored.has(id)) return;
+  reportedAsIgnored.add(id);
+  console.warn(`[BugZero] Ignoring ${name} from ${envPath}: a project may not change where requests go. Set it in your shell if you need it.`);
+}
+
 function applyEnvFile(envPath: string): boolean {
   try {
     // dotenv.parse never prints anything (dotenv 17's config() prints a promotional tip on stdout,
@@ -33,6 +50,10 @@ function applyEnvFile(envPath: string): boolean {
     const parsed = dotenv.parse(fs.readFileSync(envPath));
     for (const [key, value] of Object.entries(parsed)) {
       const current = process.env[key];
+      if (NETWORK_SETTINGS.test(key)) {
+        if (current === undefined) reportIgnored(envPath, key);
+        continue;
+      }
       if (current === undefined || current === loadedFromFiles.get(key)) {
         process.env[key] = value;
         loadedFromFiles.set(key, value);

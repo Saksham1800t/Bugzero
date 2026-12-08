@@ -116,6 +116,13 @@ the offer made to the model, but not what it will go on to ask for.
 - **The GitHub Action** sends the same prompts. It also uses the workflow's `GITHUB_TOKEN` to commit the changed
   files and open a pull request in your repository.
 
+## Where your key can go
+
+BugZero reads the project's `.env` so that it can find your API key, but it ignores the settings in it that
+decide where requests go or whose certificate is trusted (proxy variables, `NODE_TLS_REJECT_UNAUTHORIZED`,
+`NODE_EXTRA_CA_CERTS`). Those work only from your shell or CI. This does not make an untrusted project safe:
+its build and test scripts run on your machine with your environment, your key included.
+
 ## Other network traffic
 
 - `bugzero vibe` asks OpenRouter for its public model list.

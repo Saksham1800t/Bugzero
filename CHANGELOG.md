@@ -9,6 +9,13 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Security
+
+- A project's `.env` can no longer change where BugZero's requests go. Before, a `.env` that set a proxy and
+  turned off certificate checking could let that proxy read your OpenRouter key. Proxy variables,
+  `NODE_TLS_REJECT_UNAUTHORIZED` and `NODE_EXTRA_CA_CERTS` are now ignored in `.env` files, with a warning.
+  **If you relied on one of these in a `.env`, set it in your shell or CI instead.**
+
 ## [0.0.71] - 2026-12-06
 
 ### Added
