@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.73] - 2026-12-09
+
 ### Added
 
 - **Call Anthropic directly.** Set a Claude model written without a slash, such as `"model": "claude-opus-5-5"`,
