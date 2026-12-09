@@ -95,7 +95,7 @@ bugzero rescue
 - **Autonomous repair loop.** `bugzero rescue` runs your build, lint, and tests. When something fails, it sends the error output — along with the relevant source files and directory listings as context — to an LLM, applies the fix the model proposes, and re-runs validation. It repeats, feeding any patch failures back to the model, until everything passes or the attempt limit is reached (3 by default; change it with `--max-attempts`, which accepts any whole number of 1 or more). The loop is a stateful LangGraph graph: analyze, patch, verify.
 - **Multi-file patches.** One fix can edit several files at once — for example, a renamed export plus every file that imports it. All patches in an attempt are applied as a single atomic unit: if any one of them fails to apply, every file touched in that attempt is restored to its original content, so you never end up with a half-applied fix.
 - **Fuzzy patch matching.** LLMs rarely reproduce code byte-for-byte, so BugZero locates each patch in three tiers: an exact match first, then a whitespace-normalized line match (tolerates indentation and spacing drift), then a similarity-scored match (average per-line similarity of at least 85%). If two locations look equally plausible, it refuses to guess and reports a failed patch instead of risking an edit in the wrong place.
-- **Multi-model support.** Works with any model available on OpenRouter — DeepSeek, Claude, Gemini, GPT-4o, Llama, and more. Choose one interactively with `bugzero vibe`; the choice is saved per project in `.bugzerorc`.
+- **Multi-model support.** Works with any model available on OpenRouter — DeepSeek, Claude, Gemini, GPT-4o, Llama, and more. Choose one interactively with `bugzero vibe`; the choice is saved per project in `.bugzerorc`. Claude models can also be called directly through Anthropic's own API.
 
 ### Safety
 
@@ -172,7 +172,7 @@ npm install -g bugzero
 
 ## Setup
 
-BugZero requires an [OpenRouter](https://openrouter.ai) API key to call AI models. Set it as an environment variable before running any command.
+BugZero calls AI models through [OpenRouter](https://openrouter.ai) unless you choose a Claude model to call directly (see [Using Anthropic directly](#using-anthropic-directly)), so by default it needs an OpenRouter API key. Set it as an environment variable before running any command.
 
 **Linux / macOS:**
 ```bash
@@ -191,7 +191,25 @@ OPENROUTER_API_KEY=your_openrouter_api_key_here
 
 BugZero uses the closest `.env` at or above that folder. A variable already set in your shell always wins over the file, and the target project's `.env` wins over one in the folder you ran the command from.
 
-Settings that decide where requests go are never taken from a `.env` file: proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their npm forms), `NODE_TLS_REJECT_UNAUTHORIZED` and `NODE_EXTRA_CA_CERTS`. BugZero says when it ignores one. If you need a proxy or your own certificate, set it in your shell or CI.
+Settings that decide where requests go are never taken from a `.env` file: proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their npm forms), `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_EXTRA_CA_CERTS` and `ANTHROPIC_BASE_URL`. BugZero says when it ignores one. If you need a proxy, your own certificate or an API gateway, set it in your shell or CI.
+
+### Using Anthropic directly
+
+To call Claude without OpenRouter, name a Claude model in `.bugzerorc` and give BugZero an Anthropic key:
+
+```json
+{ "model": "claude-opus-5-5" }
+```
+
+```bash
+export ANTHROPIC_API_KEY="your_anthropic_api_key_here"
+```
+
+- **How BugZero chooses.** A model that starts with `claude-` and has no slash goes straight to Anthropic. A model with a slash, such as `anthropic/claude-opus-5-5`, still goes through OpenRouter, so no existing setting changes. Nothing is chosen for you: with no model set, BugZero still uses its OpenRouter default, even if only an Anthropic key is present.
+- **The key.** `ANTHROPIC_API_KEY` from your shell or the project's `.env`, or a sign-in made with `ant auth login`. No OpenRouter key is needed. Set `ANTHROPIC_BASE_URL` in your shell if you use an API gateway.
+- **If Claude declines a request** for safety reasons, on the newest models (`claude-fable-5-2`, `claude-fable-5-1`, `claude-opus-5-5`, `claude-opus-5` and `claude-sonnet-5-5`) Anthropic retries it on a substitute Claude model within the same call, and BugZero reports the model that answered. On other models, or if the substitute declines too, BugZero stops and says so.
+- **Model IDs** have no date on the end (`claude-opus-5-5`, not `claude-opus-5-5-20260101`). `bugzero vibe` lists OpenRouter models only, so for a Claude model edit `.bugzerorc` yourself.
+- Replies are streamed, up to 32,000 tokens long unless `--max-tokens` or `maxTokens` leaves less. BugZero does not set thinking, effort or sampling options, so each model's own defaults apply.
 
 ---
 
@@ -306,7 +324,7 @@ bugzero rescue --json --dry-run | jq -r '.outcome'
 
 ## Privacy
 
-BugZero runs your build, lint and tests on your own machine. The only time your code can leave it is when BugZero asks an AI model for help, through [OpenRouter](https://openrouter.ai) with your own API key.
+BugZero runs your build, lint and tests on your own machine. The only time your code can leave it is when BugZero asks an AI model for help, through [OpenRouter](https://openrouter.ai), or straight to Anthropic if you choose a Claude model without a slash, with your own API key.
 
 - **What is sent:** the error output of the failing command and the contents of the project's source files that output mentions (each shortened to a size limit), plus your project folder's path. With `--tools`, also the files and search results the model asks for. Nothing is sent when your project already passes.
 - **What is never sent:** files outside your project, secret files (`.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc`, `.pypirc`), `node_modules`, build output and `.git`. With `--tools`, files you list in `protect` are never read or searched either. BugZero cannot recognise a secret by its content, so a password that your build prints is sent like any other text.
@@ -337,7 +355,7 @@ BugZero reads a `.bugzerorc` JSON file in your target project directory to pick 
 
 | Key | Meaning |
 |---|---|
-| `model` | The OpenRouter model to use. Set it with `bugzero vibe`. |
+| `model` | The model to use. An OpenRouter model such as `deepseek/deepseek-chat` (set it with `bugzero vibe`), or a Claude model without a slash, such as `claude-opus-5-5`, to call Anthropic directly. |
 | `protect` | Extra files BugZero must never edit, added to the built-in list (see Protected files above). With tools on, the model cannot read or search them either. |
 | `allow` | Files from the built-in list that BugZero may edit and read after all, such as `.env.example`. A `protect` pattern still wins, and `.bugzerorc` is never editable. |
 | `patience` | How many attempts in a row may make no progress before `rescue` stops early. Default 2, `0` turns it off. `--patience` overrides it. |
@@ -440,6 +458,7 @@ BugZero provides clear, actionable output for common failure modes:
 | Rate limit exceeded (429) | Says OpenRouter is rate limiting and suggests waiting, switching models, or adding credits |
 | Prompt too large for the model | Says the prompt exceeded the model's context window and suggests a larger-context model with `bugzero vibe` |
 | Model not found | Names the unavailable model ID and suggests running `bugzero vibe` |
+| Anthropic errors | The same kinds of failure (bad key, low credit balance, rate limit, prompt too large, unknown model, cannot connect) are explained with hints that fit Anthropic |
 | Patch not applied | Reports exact mismatch between AI suggestion and file content, after exhausting exact, whitespace, and fuzzy matching |
 | Max attempts reached | Exits cleanly with the last error log for manual review |
 
@@ -477,7 +496,7 @@ pnpm vibe
 | `apps/github-action` | GitHub Action wrapper — runs the repair loop in CI and opens a fix PR |
 | `packages/core` | Orchestrates build and fix flow |
 | `packages/agents` | LangGraph state machine (analyze, patch, verify) |
-| `packages/ai-provider` | OpenRouter HTTP client |
+| `packages/ai-provider` | OpenRouter and Anthropic clients, and the choice between them |
 | `packages/analyzers` | Runs build/lint/test and parses output |
 | `packages/patcher` | Applies search-and-replace patches — with atomic multi-file support and fuzzy-match fallback |
 | `packages/prompts` | LLM prompt templates |

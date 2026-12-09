@@ -41,6 +41,23 @@ describe("OpenRouterProvider", () => {
     expect(mockPost).not.toHaveBeenCalled();
   });
 
+  it("tells someone who has an Anthropic key how to use it, when OPENROUTER_API_KEY is missing", async () => {
+    delete process.env.OPENROUTER_API_KEY;
+    const saved = process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY = "test-key";
+
+    try {
+      await expect(new OpenRouterProvider().invoke("fix this", { cwd: tmpDir })).rejects.toThrow("Missing OPENROUTER_API_KEY");
+    } finally {
+      if (saved === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = saved;
+    }
+
+    const printed = consoleErrorSpy.mock.calls.map((call) => call.join(" ")).join("\n");
+    expect(printed).toContain("To use Anthropic directly");
+    expect(printed).toContain("claude-opus-5-5");
+  });
+
   it("calls OpenRouter with the default model and returns the parsed result", async () => {
     process.env.OPENROUTER_API_KEY = "test-key";
     mockPost.mockResolvedValueOnce({

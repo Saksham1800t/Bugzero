@@ -14,15 +14,15 @@ const { scriptedReplies, receivedPrompts, receivedOptions, modelReports } = vi.h
 }));
 
 vi.mock("@opspilot/ai-provider", () => ({
-  OpenRouterProvider: class {
+  createProvider: () => ({
     async invoke(prompt: string, options: { maxTokens?: number } = {}) {
       receivedPrompts.push(prompt);
       receivedOptions.push(options);
       const content = scriptedReplies.shift();
       if (content === undefined) throw new Error("The fake model was asked for more replies than were scripted.");
       return { content, model: "fake-model", usage: { prompt_tokens: 1, completion_tokens: 1 }, ...modelReports.extra };
-    }
-  },
+    },
+  }),
 }));
 
 import { undoChanges } from "@opspilot/patcher";

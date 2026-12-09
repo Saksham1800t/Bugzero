@@ -24,9 +24,7 @@ const {
 }));
 
 vi.mock("@opspilot/ai-provider", () => ({
-  OpenRouterProvider: class {
-    invoke = mockInvoke;
-  },
+  createProvider: () => ({ invoke: mockInvoke }),
 }));
 
 // Everything is real except what runs commands, so project detection still looks at the real temporary folders.

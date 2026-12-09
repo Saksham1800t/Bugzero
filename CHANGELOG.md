@@ -9,6 +9,21 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Call Anthropic directly.** Set a Claude model written without a slash, such as `"model": "claude-opus-5-5"`,
+  in `.bugzerorc`, and set `ANTHROPIC_API_KEY` (or sign in with `ant auth login`). Models with a slash, such as
+  `anthropic/claude-opus-5-5`, still go through OpenRouter, and with no model set the OpenRouter default is used
+  even if only an Anthropic key exists, so nothing changes for existing setups. Uses Anthropic's official SDK.
+- On the newest Claude models, a request Claude declines for safety reasons is retried on a substitute model by
+  Anthropic within the same call, and the model that answered is reported.
+- Errors from Anthropic (bad key, low credit balance, rate limit, prompt too large, unknown model, cannot connect)
+  are explained with hints, as OpenRouter's are.
+
+### Changed
+
+- `ANTHROPIC_BASE_URL` is, like proxy settings, ignored in a project's `.env`; set it in your shell or CI.
+
 ## [0.0.72] - 2026-12-09
 
 ### Security

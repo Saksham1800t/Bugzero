@@ -8,9 +8,7 @@ const { mockInvoke, mockApplyPatches, mockRunValidationPipeline } = vi.hoisted((
 }));
 
 vi.mock("@opspilot/ai-provider", () => ({
-  OpenRouterProvider: class {
-    invoke = mockInvoke;
-  },
+  createProvider: () => ({ invoke: mockInvoke }),
 }));
 
 vi.mock("@opspilot/patcher", () => ({

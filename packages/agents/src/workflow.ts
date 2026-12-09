@@ -1,6 +1,6 @@
 import { StateGraph, START, END } from "@langchain/langgraph";
 import { GraphState } from "./state";
-import { OpenRouterProvider } from "@opspilot/ai-provider";
+import { createProvider } from "@opspilot/ai-provider";
 import { buildAnalysisPrompt } from "@opspilot/prompts";
 import { getProtectionSettings } from "@opspilot/config";
 import { applyPatches, previewPatches, renderUnifiedDiff } from "@opspilot/patcher";
@@ -22,7 +22,7 @@ import {
   type ApprovalHandler,
 } from "@opspilot/shared";
 
-const provider = new OpenRouterProvider();
+const provider = createProvider();
 
 /** Which files must not be edited, or shown to the model, in this project (built-in list plus .bugzerorc). */
 function protectionFor(cwd: string) {

@@ -33,7 +33,7 @@ import {
   resolveTools,
 } from "./options";
 import { assertProject } from "./project-check";
-import { OpenRouterProvider } from "@opspilot/ai-provider";
+import { createProvider } from "@opspilot/ai-provider";
 import { buildHuntDiagnosisPrompt, buildRescueFailurePrompt, buildRescueSuccessPrompt } from "./report-prompts";
 
 /** Name of the Markdown report written into the target project by `hunt` and `rescue`. */
@@ -373,7 +373,7 @@ async function writeReport(
 ): Promise<ReportSpend> {
   let content = "";
 
-  const provider = new OpenRouterProvider();
+  const provider = createProvider();
   const spend: ReportSpend = { tokensUsed: data.tokensUsed ?? 0, tokensEstimated: data.tokensEstimated ?? false };
 
   /**

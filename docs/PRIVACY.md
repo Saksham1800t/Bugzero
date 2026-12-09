@@ -8,7 +8,8 @@ newer version, the code is the final word.
 ## The short version
 
 - BugZero sends your **error logs** and the **contents of source files those logs mention** to an AI model
-  through [OpenRouter](https://openrouter.ai), using your own API key.
+  through [OpenRouter](https://openrouter.ai), using your own API key. If your project's model is a Claude
+  model written without a slash (such as `claude-opus-5-5`), they go straight to Anthropic instead.
 - It never sends files outside your project, secret files (such as `.env`, `*.pem`, `*.key` and `.npmrc`),
   `node_modules`, build output or `.git`.
 - If you turn on `--tools` (off by default), the model can also ask for **other files and search results**
@@ -75,7 +76,7 @@ it only from these requests. The GitHub Action follows the same `.bugzerorc` set
 - **Secret files**: `.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc` and `.pypirc`, wherever they are in
   the project. You can lift this for a file such as `.env.example` with `allow` in `.bugzerorc`.
 - `node_modules`, and the `build`, `dist` and `.git` folders at the top of your project.
-- Your **API key**, except as the login header on the request to OpenRouter itself.
+- Your **API key**, except as the login header on the request to OpenRouter or Anthropic itself.
 - Anything at all when the project already passes.
 
 ## See it before it is sent
@@ -113,6 +114,9 @@ the offer made to the model, but not what it will go on to ask for.
 - **OpenRouter and the model's provider receive the prompt.** Which provider handles it, and how long it keeps
   it, depends on the model you choose with `bugzero vibe` and on your OpenRouter account settings. Read their
   policies; BugZero does not control them.
+- **Anthropic receives the prompt** when you call Claude directly. What it keeps, and for how long, depends on
+  your Anthropic account and its policies. For the newest models, a request Claude declines for safety reasons
+  may be answered by a substitute Claude model on Anthropic's side, within the same call.
 - **The GitHub Action** sends the same prompts. It also uses the workflow's `GITHUB_TOKEN` to commit the changed
   files and open a pull request in your repository.
 
@@ -120,7 +124,7 @@ the offer made to the model, but not what it will go on to ask for.
 
 BugZero reads the project's `.env` so that it can find your API key, but it ignores the settings in it that
 decide where requests go or whose certificate is trusted (proxy variables, `NODE_TLS_REJECT_UNAUTHORIZED`,
-`NODE_EXTRA_CA_CERTS`). Those work only from your shell or CI. This does not make an untrusted project safe:
+`NODE_EXTRA_CA_CERTS`, `ANTHROPIC_BASE_URL`). Those work only from your shell or CI. This does not make an untrusted project safe:
 its build and test scripts run on your machine with your environment, your key included.
 
 ## Other network traffic

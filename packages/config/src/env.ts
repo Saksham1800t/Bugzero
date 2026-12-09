@@ -31,7 +31,7 @@ function findEnvFile(startDir: string): string | undefined {
  * fixed must not set these: together they would let whoever wrote the project read your API key. Matched whatever
  * the case, because Windows ignores the case of variable names.
  */
-const NETWORK_SETTINGS = /^(?:(?:npm_config_)?(?:(?:https?|all|no)_)?proxy|node_use_env_proxy|node_tls_reject_unauthorized|node_extra_ca_certs)$/i;
+const NETWORK_SETTINGS = /^(?:(?:npm_config_)?(?:(?:https?|all|no)_)?proxy|node_use_env_proxy|node_tls_reject_unauthorized|node_extra_ca_certs|anthropic_base_url)$/i;
 
 /** What has already been reported, so loading the same .env twice says it once. */
 const reportedAsIgnored = new Set<string>();

@@ -1,22 +1,7 @@
 import axios from "axios";
-import fs from "fs";
-import path from "path";
 import { getErrorHints } from "./error-hints";
+import { resolveModel } from "./model";
 import { AIProvider, InvokeOptions, InvokeResult } from "./provider";
-
-/** Read the selected model from .bugzerorc in the target project directory */
-function resolveModel(cwd?: string): string {
-  try {
-    const configPath = path.resolve(cwd ?? process.cwd(), ".bugzerorc");
-    if (fs.existsSync(configPath)) {
-      const config = JSON.parse(fs.readFileSync(configPath, "utf-8"));
-      if (config.model) return config.model;
-    }
-  } catch {
-    // fall through to default
-  }
-  return "deepseek/deepseek-chat";
-}
 
 export class OpenRouterProvider implements AIProvider {
   async invoke(prompt: string, options?: InvokeOptions): Promise<InvokeResult> {
@@ -29,7 +14,12 @@ export class OpenRouterProvider implements AIProvider {
       console.error(`   - On macOS/Linux: export OPENROUTER_API_KEY="your_openrouter_api_key_here"`);
       console.error(`   - On Windows (PowerShell): $env:OPENROUTER_API_KEY="your_openrouter_api_key_here"`);
       console.error(`   - Or add it to a .env file at the root of the project you are fixing:`);
-      console.error(`     OPENROUTER_API_KEY=your_openrouter_api_key_here\n`);
+      console.error(`     OPENROUTER_API_KEY=your_openrouter_api_key_here`);
+      if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) {
+        console.error(`   You have an Anthropic key set. To use Anthropic directly, set "model": "claude-opus-5-5" (or another`);
+        console.error(`   Claude model, written without a slash) in .bugzerorc.`);
+      }
+      console.error();
       throw new Error("Missing OPENROUTER_API_KEY environment variable.");
     }
 
