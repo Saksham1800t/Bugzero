@@ -51,7 +51,7 @@ Your dependencies must already be installed before this step runs — the Action
 | `base-branch` | No | current branch | Branch to open the fix PR against |
 | `github-token` | No | `${{ github.token }}` | Token used to create the branch and PR — needs `contents: write` and `pull-requests: write` |
 
-Also requires an `OPENROUTER_API_KEY` environment variable (see the root [README](../../README.md#setup)). To call Claude directly instead, set a Claude model without a slash, such as `claude-opus-5-5`, in `.bugzerorc`, and pass `ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}` under `env:` in place of the OpenRouter key. The same works for OpenAI: an OpenAI model without a slash, such as `gpt-4o`, and `OPENAI_API_KEY`.
+Also requires an `OPENROUTER_API_KEY` environment variable (see the root [README](../../README.md#setup)). To call Claude directly instead, set a Claude model without a slash, such as `claude-opus-5-5`, in `.bugzerorc`, and pass `ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}` under `env:` in place of the OpenRouter key. The same works for OpenAI: an OpenAI model without a slash, such as `gpt-4o`, and `OPENAI_API_KEY`; and for Gemini, a model such as `gemini-2.5-flash` and `GEMINI_API_KEY`.
 
 ## Outputs
 

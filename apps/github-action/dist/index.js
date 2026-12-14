@@ -151289,11 +151289,13 @@ var require_dist11 = __commonJS({
       AnthropicProvider: () => AnthropicProvider,
       ChatCompletionsProvider: () => ChatCompletionsProvider,
       DEFAULT_MODEL: () => DEFAULT_MODEL,
+      GeminiProvider: () => GeminiProvider,
       OpenAIProvider: () => OpenAIProvider,
       OpenRouterProvider: () => OpenRouterProvider,
       createProvider: () => createProvider,
       getAnthropicErrorHints: () => getAnthropicErrorHints,
       getErrorHints: () => getErrorHints,
+      getGeminiErrorHints: () => getGeminiErrorHints,
       getOpenAIErrorHints: () => getOpenAIErrorHints,
       providerFor: () => providerFor,
       resolveModel: () => resolveModel
@@ -151450,6 +151452,12 @@ var require_dist11 = __commonJS({
                 `   without a slash) in .bugzerorc.`
               );
             }
+            if (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY) {
+              notes.push(
+                `   You have a Gemini key set. To use Gemini directly, set "model": "gemini-..." (a Gemini model, written`,
+                `   without a slash) in .bugzerorc.`
+              );
+            }
             return notes;
           },
           hints: ({ status, message, model }) => getErrorHints({ status, message, model })
@@ -151531,9 +151539,163 @@ var require_dist11 = __commonJS({
         });
       }
     };
+    var import_axios2 = __toESM2(require_axios());
+    var KEY_PATTERN = /API key not valid|API_KEY_INVALID|key is missing, invalid, or expired|API key expired/i;
+    var LEAKED_PATTERN = /leaked/i;
+    var MODEL_PATTERN3 = /models\/\S+ is not found|is not found for API version|model.{0,60}not found/i;
+    var CONTEXT_PATTERN3 = /input token count|maximum number of tokens|exceeds the (?:maximum|token)|context (?:length|window)|too many tokens/i;
+    var PRECONDITION_PATTERN = /location is not supported|FAILED_PRECONDITION|billing/i;
+    var REPLY_LIMIT_PATTERN2 = /max_output_tokens|maxOutputTokens/i;
+    function getGeminiErrorHints({ status, code, message, model, connection }) {
+      if (connection) {
+        return [
+          "\u{1F449} Could not reach Gemini. Check your internet connection.",
+          "   If you use a proxy, set it in your shell (a project's .env cannot set one), and set GEMINI_BASE_URL there if you use a gateway."
+        ];
+      }
+      if (status === 403 && LEAKED_PATTERN.test(message)) {
+        return ["\u{1F449} Google has blocked this API key because it was reported as leaked.", "   Create a new key in Google AI Studio and set it as GEMINI_API_KEY."];
+      }
+      if (status === 401 || code === "authentication" || KEY_PATTERN.test(message)) {
+        return ["\u{1F449} Please check that your GEMINI_API_KEY (or GOOGLE_API_KEY) is correct, active and not expired."];
+      }
+      if (status === 403) {
+        return [
+          `\u{1F449} Your key is not allowed to use "${model}", or its project is restricted.`,
+          "   Check the key's project and permissions in Google AI Studio, or choose another model."
+        ];
+      }
+      if (status === 402 || code === "payment_required") {
+        return ["\u{1F449} Your Gemini API prepaid credit has run out. Add credit in Google AI Studio and try again."];
+      }
+      if (status === 429) {
+        const lines = [
+          "\u{1F449} Gemini is refusing these requests because a limit was reached: requests or tokens per minute, requests per day, or a spending limit.",
+          "   Limits are per project, not per key, and the free tier's are low. Wait a moment, or enable billing for higher limits."
+        ];
+        if (code === "quota_exceeded") lines.push("   A daily quota resets at midnight Pacific time.");
+        return lines;
+      }
+      if (status === 404 || code === "model_not_found" || MODEL_PATTERN3.test(message)) {
+        return [`\u{1F449} The model "${model}" was not found. Check the spelling in .bugzerorc, and that your key can use it.`];
+      }
+      if (CONTEXT_PATTERN3.test(message)) {
+        return [
+          `\u{1F449} The prompt was too large for "${model}".`,
+          "   Try again on a smaller failing scope, or choose a model with a larger context window."
+        ];
+      }
+      if (REPLY_LIMIT_PATTERN2.test(message)) {
+        return [
+          `\u{1F449} "${model}" does not accept the reply limit BugZero sends.`,
+          "   Run without --max-tokens (and remove maxTokens from .bugzerorc), or choose another model."
+        ];
+      }
+      if (status === 400 && PRECONDITION_PATTERN.test(message)) {
+        return [
+          "\u{1F449} Gemini is not available for this key as things stand, for example in your region on the free tier.",
+          "   Enable billing for the key's project in Google AI Studio, or use the model through OpenRouter."
+        ];
+      }
+      if (status !== void 0 && status >= 500) {
+        return ["\u{1F449} Gemini could not answer right now. Wait a moment and try again."];
+      }
+      return [];
+    }
+    var DEFAULT_BASE_URL2 = "https://generativelanguage.googleapis.com";
+    var LIMIT_REASONS = /* @__PURE__ */ new Set(["MAX_TOKENS", "CONTINUATION"]);
+    var NORMAL_REASONS = /* @__PURE__ */ new Set(["STOP", "FINISH_REASON_UNSPECIFIED"]);
+    var GeminiProvider = class {
+      constructor(options = {}) {
+        this.options = options;
+      }
+      options;
+      async invoke(prompt, options) {
+        const model = resolveModel(options?.cwd);
+        const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+        if (!apiKey) {
+          console.error(`
+\u274C [BugZero] Error: GEMINI_API_KEY environment variable is not set.`);
+          console.error(`\u{1F449} Please configure it using one of the following methods:`);
+          console.error(`   - On macOS/Linux: export GEMINI_API_KEY="your_gemini_api_key_here"`);
+          console.error(`   - On Windows (PowerShell): $env:GEMINI_API_KEY="your_gemini_api_key_here"`);
+          console.error(`   - Or add it to a .env file at the root of the project you are fixing:`);
+          console.error(`     GEMINI_API_KEY=your_gemini_api_key_here`);
+          console.error(`   GOOGLE_API_KEY works too, if GEMINI_API_KEY is not set.`);
+          console.error();
+          throw new Error("Missing GEMINI_API_KEY environment variable.");
+        }
+        const base = (this.options.baseUrl ?? (process.env.GEMINI_BASE_URL || DEFAULT_BASE_URL2)).replace(/\/+$/, "");
+        const modelId = encodeURIComponent(model.replace(/^models\//, ""));
+        try {
+          const response = await import_axios2.default.post(
+            `${base}/v1beta/models/${modelId}:generateContent`,
+            {
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              ...options?.maxTokens !== void 0 ? { generationConfig: { maxOutputTokens: options.maxTokens } } : {}
+            },
+            {
+              // In a header, not the address: an address ends up in logs and error messages.
+              headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }
+            }
+          );
+          const data = response.data ?? {};
+          const blocked = data.promptFeedback?.blockReason;
+          const candidate = data.candidates?.[0];
+          if (!candidate) {
+            throw new Error(blocked ? `Gemini blocked this prompt (${blocked}).` : "Gemini returned no answer.");
+          }
+          const parts = candidate.content?.parts ?? [];
+          const content = parts.filter((part) => !part.thought && typeof part.text === "string").map((part) => part.text).join("");
+          const reason = candidate.finishReason;
+          const refused = reason !== void 0 && !NORMAL_REASONS.has(reason) && !LIMIT_REASONS.has(reason);
+          if (refused && content === "") {
+            throw new Error(`Gemini stopped without an answer (${reason}).`);
+          }
+          const usage = data.usageMetadata;
+          return {
+            content,
+            model,
+            usage: usage ? toUsage(usage) : void 0,
+            ...reason !== void 0 && (LIMIT_REASONS.has(reason) || refused) ? { truncated: true } : {}
+          };
+        } catch (error) {
+          let msg = error.message;
+          if (error.response?.data?.error?.message) {
+            msg = error.response.data.error.message;
+          } else if (error.response?.data?.message) {
+            msg = error.response.data.message;
+          }
+          console.error(`
+\u274C [BugZero] Gemini API Error: ${msg}`);
+          const body = error.response?.data?.error;
+          const hints = getGeminiErrorHints({
+            status: error.response?.status,
+            // Either the string code Google's pages describe, or the classic status ("RESOURCE_EXHAUSTED")
+            code: typeof body?.code === "string" ? body.code : typeof body?.status === "string" ? body.status : void 0,
+            message: msg,
+            model,
+            connection: Boolean(error.isAxiosError) && error.response === void 0
+          });
+          for (const line of hints) console.error(line);
+          if (hints.length > 0) console.error();
+          throw new Error(`Gemini API failed: ${msg}`);
+        }
+      }
+    };
+    function toUsage(usage) {
+      const count = (value) => typeof value === "number" ? value : 0;
+      const prompt = count(usage.promptTokenCount);
+      const completion = count(usage.candidatesTokenCount) + count(usage.thoughtsTokenCount);
+      return {
+        prompt_tokens: prompt,
+        completion_tokens: completion,
+        total_tokens: typeof usage.totalTokenCount === "number" ? usage.totalTokenCount : prompt + completion
+      };
+    }
     var import_sdk = __toESM2(require_sdk());
     var CREDITS_PATTERN2 = /credit balance|purchase credits|plans & billing/i;
-    var CONTEXT_PATTERN3 = /prompt is too long|too many tokens|exceed(?:s|ed)? (?:the )?context|context (?:window|limit|length)/i;
+    var CONTEXT_PATTERN4 = /prompt is too long|too many tokens|exceed(?:s|ed)? (?:the )?context|context (?:window|limit|length)/i;
     var OUTPUT_LIMIT_PATTERN = /max_tokens/i;
     function getAnthropicErrorHints({ status, message, model, connection }) {
       if (connection) {
@@ -151565,7 +151727,7 @@ var require_dist11 = __commonJS({
           '   Anthropic model IDs have no date on the end, for example "claude-opus-5-5".'
         ];
       }
-      if (status === 413 || CONTEXT_PATTERN3.test(message)) {
+      if (status === 413 || CONTEXT_PATTERN4.test(message)) {
         return [
           `\u{1F449} The prompt was too large for "${model}".`,
           "   Try again on a smaller failing scope, or choose a model with a larger context window."
@@ -151591,7 +151753,7 @@ var require_dist11 = __commonJS({
     var DEFAULT_MAX_TOKENS = 32e3;
     var FALLBACK_MODELS = /* @__PURE__ */ new Set(["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
     var FALLBACK_BETA = "server-side-fallback-2026-07-01";
-    var DEFAULT_BASE_URL2 = "https://api.anthropic.com";
+    var DEFAULT_BASE_URL3 = "https://api.anthropic.com";
     var AnthropicProvider = class {
       constructor(settings = {}) {
         this.settings = settings;
@@ -151600,7 +151762,7 @@ var require_dist11 = __commonJS({
       async invoke(prompt, options) {
         const model = resolveModel(options?.cwd);
         const client = new import_sdk.default({
-          baseURL: process.env.ANTHROPIC_BASE_URL || DEFAULT_BASE_URL2,
+          baseURL: process.env.ANTHROPIC_BASE_URL || DEFAULT_BASE_URL3,
           maxRetries: this.settings.maxRetries
         });
         const request2 = {
@@ -151661,10 +151823,12 @@ var require_dist11 = __commonJS({
     function providerFor(model) {
       if (model.includes("/")) return "openrouter";
       if (model.startsWith("claude-")) return "anthropic";
+      if (model.startsWith("gemini-")) return "gemini";
       return OPENAI_MODEL.test(model) ? "openai" : "openrouter";
     }
     function createProvider(providers = {}) {
       let anthropic = providers.anthropic;
+      let gemini = providers.gemini;
       let openai = providers.openai;
       let openrouter = providers.openrouter;
       return {
@@ -151673,6 +151837,10 @@ var require_dist11 = __commonJS({
           if (service === "anthropic") {
             anthropic ??= new AnthropicProvider();
             return anthropic.invoke(prompt, options);
+          }
+          if (service === "gemini") {
+            gemini ??= new GeminiProvider();
+            return gemini.invoke(prompt, options);
           }
           if (service === "openai") {
             openai ??= new OpenAIProvider();
@@ -152358,7 +152526,7 @@ var require_dist13 = __commonJS({
         dir = parent;
       }
     }
-    var NETWORK_SETTINGS = /^(?:(?:npm_config_)?(?:(?:https?|all|no)_)?proxy|node_use_env_proxy|node_tls_reject_unauthorized|node_extra_ca_certs|anthropic_base_url|openai_base_url|openai_api_base)$/i;
+    var NETWORK_SETTINGS = /^(?:(?:npm_config_)?(?:(?:https?|all|no)_)?proxy|node_use_env_proxy|node_tls_reject_unauthorized|node_extra_ca_certs|anthropic_base_url|openai_base_url|openai_api_base|gemini_base_url|google_gemini_base_url)$/i;
     var reportedAsIgnored = /* @__PURE__ */ new Set();
     function reportIgnored(envPath, name) {
       const id = `${envPath}

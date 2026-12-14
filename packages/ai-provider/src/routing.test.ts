@@ -31,7 +31,15 @@ describe("providerFor", () => {
     expect(providerFor(model)).toBe("openrouter");
   });
 
-  it.each(["", "gemini-2.5-pro", "llama3", "ogre-1", "omni"])("treats a bare name BugZero does not know, such as %j, as OpenRouter", (model) => {
+  it.each(["gemini-2.5-flash", "gemini-2.5-pro", "gemini-3.8-flash", "gemini-4-carbon"])("sends %s straight to Gemini", (model) => {
+    expect(providerFor(model)).toBe("gemini");
+  });
+
+  it.each(["google/gemini-2.5-pro", "google/gemini-flash-1.5"])("leaves %s on OpenRouter", (model) => {
+    expect(providerFor(model)).toBe("openrouter");
+  });
+
+  it.each(["", "gemma-3", "llama3", "ogre-1", "omni"])("treats a bare name BugZero does not know, such as %j, as OpenRouter", (model) => {
     expect(providerFor(model)).toBe("openrouter");
   });
 });
@@ -50,9 +58,15 @@ describe("createProvider", () => {
   function fakes() {
     const anthropic = { invoke: vi.fn(async () => ({ content: "from anthropic", model: "claude-opus-5-5" })) };
     const openai = { invoke: vi.fn(async () => ({ content: "from openai", model: "gpt-4o" })) };
+    const gemini = { invoke: vi.fn(async () => ({ content: "from gemini", model: "gemini-2.5-flash" })) };
     const openrouter = { invoke: vi.fn(async () => ({ content: "from openrouter", model: "deepseek/deepseek-chat" })) };
-    const provider = createProvider({ anthropic: anthropic as AIProvider, openai: openai as AIProvider, openrouter: openrouter as AIProvider });
-    return { anthropic, openai, openrouter, provider };
+    const provider = createProvider({
+      anthropic: anthropic as AIProvider,
+      gemini: gemini as AIProvider,
+      openai: openai as AIProvider,
+      openrouter: openrouter as AIProvider,
+    });
+    return { anthropic, gemini, openai, openrouter, provider };
   }
 
   it("uses OpenRouter when the project sets no model", async () => {
@@ -85,6 +99,19 @@ describe("createProvider", () => {
     expect(result.content).toBe("from openai");
     expect(openai.invoke).toHaveBeenCalledWith("fix", { cwd: dir, maxTokens: 900 });
     expect(anthropic.invoke).not.toHaveBeenCalled();
+    expect(openrouter.invoke).not.toHaveBeenCalled();
+  });
+
+  it("uses Gemini for a Gemini model named without a slash, passing the options on", async () => {
+    fs.writeFileSync(path.join(dir, ".bugzerorc"), JSON.stringify({ model: "gemini-2.5-flash" }));
+    const { provider, anthropic, gemini, openai, openrouter } = fakes();
+
+    const result = await provider.invoke("fix", { cwd: dir, maxTokens: 900 });
+
+    expect(result.content).toBe("from gemini");
+    expect(gemini.invoke).toHaveBeenCalledWith("fix", { cwd: dir, maxTokens: 900 });
+    expect(anthropic.invoke).not.toHaveBeenCalled();
+    expect(openai.invoke).not.toHaveBeenCalled();
     expect(openrouter.invoke).not.toHaveBeenCalled();
   });
 

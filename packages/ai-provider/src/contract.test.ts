@@ -3,6 +3,8 @@ import { afterEach } from "vitest";
 import { AnthropicProvider } from "./anthropic";
 import { startFakeAnthropic } from "./fake-anthropic";
 import { startFakeChat, type FakeChatReply } from "./fake-chat";
+import { startFakeGemini } from "./fake-gemini";
+import { GeminiProvider } from "./gemini";
 import { OpenAIProvider } from "./openai";
 import { OpenRouterProvider } from "./openrouter";
 import { describeProviderContract, type ContractReply, type ProviderUnderTest, type SeenRequest } from "./provider-contract";
@@ -66,6 +68,33 @@ describeProviderContract(
 );
 
 describeProviderContract(chatService("OpenAI", "gpt-4o", "OPENAI_API_KEY", "max_completion_tokens", (url) => new OpenAIProvider({ baseUrl: `${url}/v1` })));
+
+describeProviderContract({
+  name: "Gemini",
+  model: "gemini-2.5-flash",
+  keyName: "GEMINI_API_KEY",
+  async start(respond, options) {
+    const fake = await startFakeGemini((_request, index) => {
+      const reply = respond(index);
+      if (reply.kind === "error") return { status: reply.status, json: { error: { code: reply.status, message: reply.message, status: "UNAUTHENTICATED" } } };
+      return { text: reply.text, finishReason: reply.cutOff ? "MAX_TOKENS" : "STOP", promptTokens: reply.promptTokens, candidateTokens: reply.completionTokens };
+    });
+    setEnv({ GEMINI_API_KEY: options?.credentials === false ? undefined : "test-key", GOOGLE_API_KEY: undefined });
+    return {
+      provider: new GeminiProvider({ baseUrl: fake.url }),
+      requests: () =>
+        fake.requests.map(
+          (request): SeenRequest => ({
+            model: decodeURIComponent(/\/models\/([^:]+):generateContent$/.exec(request.url)?.[1] ?? ""),
+            prompt: request.body.contents?.[0]?.parts?.[0]?.text,
+            limit: request.body.generationConfig?.maxOutputTokens,
+            authorization: request.headers["x-goog-api-key"] === undefined ? undefined : `Bearer ${request.headers["x-goog-api-key"]}`,
+          })
+        ),
+      close: () => fake.close(),
+    };
+  },
+});
 
 describeProviderContract({
   name: "Anthropic",

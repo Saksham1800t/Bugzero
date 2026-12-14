@@ -27,6 +27,12 @@ export class OpenRouterProvider extends ChatCompletionsProvider {
             `   without a slash) in .bugzerorc.`
           );
         }
+        if (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY) {
+          notes.push(
+            `   You have a Gemini key set. To use Gemini directly, set "model": "gemini-..." (a Gemini model, written`,
+            `   without a slash) in .bugzerorc.`
+          );
+        }
         return notes;
       },
       hints: ({ status, message, model }) => getErrorHints({ status, message, model }),

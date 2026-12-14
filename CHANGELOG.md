@@ -9,6 +9,21 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Call Gemini directly.** Set a Gemini model written without a slash, such as `"model": "gemini-2.5-flash"`
+  (any name starting `gemini-`), in `.bugzerorc`, and set `GEMINI_API_KEY` (`GOOGLE_API_KEY` also works). BugZero
+  uses Gemini's own `generateContent` method and sends the key in a header. Models with a slash, such as
+  `google/gemini-2.5-flash`, still go through OpenRouter. Gemini errors (bad or leaked key, rate or daily limit,
+  prompt too large, unknown model, cannot connect) are explained with hints, and a reply stopped for a safety
+  reason or a blocked prompt is reported clearly.
+
+### Changed
+
+- `GEMINI_BASE_URL` and `GOOGLE_GEMINI_BASE_URL` are, like proxy settings, ignored in a project's `.env`; set them
+  in your shell or CI.
+- When the OpenRouter key is missing and a Gemini key is set, the message now says how to use Gemini directly.
+
 ## [0.0.74] - 2026-12-14
 
 ### Added
