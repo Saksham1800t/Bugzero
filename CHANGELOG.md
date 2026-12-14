@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.74] - 2026-12-14
+
 ### Added
 
 - **Call OpenAI directly.** Set an OpenAI model written without a slash, such as `"model": "gpt-4o"` (any name
