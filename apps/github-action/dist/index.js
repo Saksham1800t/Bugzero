@@ -151287,11 +151287,14 @@ var require_dist11 = __commonJS({
     var index_exports = {};
     __export2(index_exports, {
       AnthropicProvider: () => AnthropicProvider,
+      ChatCompletionsProvider: () => ChatCompletionsProvider,
       DEFAULT_MODEL: () => DEFAULT_MODEL,
+      OpenAIProvider: () => OpenAIProvider,
       OpenRouterProvider: () => OpenRouterProvider,
       createProvider: () => createProvider,
       getAnthropicErrorHints: () => getAnthropicErrorHints,
       getErrorHints: () => getErrorHints,
+      getOpenAIErrorHints: () => getOpenAIErrorHints,
       providerFor: () => providerFor,
       resolveModel: () => resolveModel
     });
@@ -151311,6 +151314,87 @@ var require_dist11 = __commonJS({
       return DEFAULT_MODEL;
     }
     var import_axios = __toESM2(require_axios());
+    var ChatCompletionsProvider = class {
+      constructor(config) {
+        this.config = config;
+      }
+      config;
+      async invoke(prompt, options) {
+        const { service, keyName, url, lengthField } = this.config;
+        const model = resolveModel(options?.cwd);
+        const apiKey = process.env[keyName];
+        if (!apiKey) {
+          const example = `your_${service.toLowerCase()}_api_key_here`;
+          console.error(`
+\u274C [BugZero] Error: ${keyName} environment variable is not set.`);
+          console.error(`\u{1F449} Please configure it using one of the following methods:`);
+          console.error(`   - On macOS/Linux: export ${keyName}="${example}"`);
+          console.error(`   - On Windows (PowerShell): $env:${keyName}="${example}"`);
+          console.error(`   - Or add it to a .env file at the root of the project you are fixing:`);
+          console.error(`     ${keyName}=${example}`);
+          for (const line of this.config.missingKeyNotes?.() ?? []) console.error(line);
+          console.error();
+          throw new Error(`Missing ${keyName} environment variable.`);
+        }
+        try {
+          const response = await import_axios.default.post(
+            url,
+            {
+              model,
+              messages: [
+                {
+                  role: "user",
+                  content: prompt
+                }
+              ],
+              ...options?.maxTokens !== void 0 ? { [lengthField]: options.maxTokens } : {}
+            },
+            {
+              headers: {
+                Authorization: `Bearer ${apiKey}`,
+                "Content-Type": "application/json"
+              }
+            }
+          );
+          if (response.data?.error) {
+            throw new Error(response.data.error.message || JSON.stringify(response.data.error));
+          }
+          const choice = response.data.choices[0];
+          if (!choice.message.content && choice.message.refusal) {
+            throw new Error(`The model declined this request: ${choice.message.refusal}`);
+          }
+          return {
+            content: choice.message.content ?? "",
+            model,
+            usage: response.data.usage,
+            ...choice.finish_reason === "length" ? { truncated: true } : {}
+          };
+        } catch (error) {
+          let msg = error.message;
+          if (error.response?.data?.error?.message) {
+            msg = error.response.data.error.message;
+          } else if (error.response?.data?.message) {
+            msg = error.response.data.message;
+          }
+          console.error(`
+\u274C [BugZero] ${service} API Error: ${msg}`);
+          const hints = this.config.hints({
+            status: error.response?.status,
+            code: stringOrUndefined(error.response?.data?.error?.code),
+            type: stringOrUndefined(error.response?.data?.error?.type),
+            message: msg,
+            model,
+            connection: Boolean(error.isAxiosError) && error.response === void 0
+          });
+          for (const line of hints) console.error(line);
+          if (hints.length > 0) console.error();
+          throw new Error(`${service} API failed: ${msg}`);
+        }
+      }
+    };
+    function stringOrUndefined(value) {
+      return typeof value === "string" ? value : void 0;
+    }
     var CREDITS_PATTERN = /insufficient credits|credit balance|add more credits|requires more credits|token_limit_exceeded/i;
     var CONTEXT_PATTERN = /context length|context window|maximum context|context_length_exceeded|string_too_long|too many tokens|reduce the length/i;
     var MODEL_PATTERN = /not a valid model|no endpoints found|model.{0,40}(not found|does not exist|unavailable)/i;
@@ -151345,74 +151429,111 @@ var require_dist11 = __commonJS({
       }
       return [];
     }
-    var OpenRouterProvider = class {
-      async invoke(prompt, options) {
-        const model = resolveModel(options?.cwd);
-        const apiKey = process.env.OPENROUTER_API_KEY;
-        if (!apiKey) {
-          console.error(`
-\u274C [BugZero] Error: OPENROUTER_API_KEY environment variable is not set.`);
-          console.error(`\u{1F449} Please configure it using one of the following methods:`);
-          console.error(`   - On macOS/Linux: export OPENROUTER_API_KEY="your_openrouter_api_key_here"`);
-          console.error(`   - On Windows (PowerShell): $env:OPENROUTER_API_KEY="your_openrouter_api_key_here"`);
-          console.error(`   - Or add it to a .env file at the root of the project you are fixing:`);
-          console.error(`     OPENROUTER_API_KEY=your_openrouter_api_key_here`);
-          if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) {
-            console.error(`   You have an Anthropic key set. To use Anthropic directly, set "model": "claude-opus-5-5" (or another`);
-            console.error(`   Claude model, written without a slash) in .bugzerorc.`);
-          }
-          console.error();
-          throw new Error("Missing OPENROUTER_API_KEY environment variable.");
-        }
-        try {
-          const response = await import_axios.default.post(
-            "https://openrouter.ai/api/v1/chat/completions",
-            {
-              model,
-              messages: [
-                {
-                  role: "user",
-                  content: prompt
-                }
-              ],
-              ...options?.maxTokens !== void 0 ? { max_tokens: options.maxTokens } : {}
-            },
-            {
-              headers: {
-                Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
-                "Content-Type": "application/json"
-              }
+    var OpenRouterProvider = class extends ChatCompletionsProvider {
+      constructor(options = {}) {
+        super({
+          service: "OpenRouter",
+          keyName: "OPENROUTER_API_KEY",
+          url: options.url ?? "https://openrouter.ai/api/v1/chat/completions",
+          lengthField: "max_tokens",
+          missingKeyNotes: () => {
+            const notes = [];
+            if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) {
+              notes.push(
+                `   You have an Anthropic key set. To use Anthropic directly, set "model": "claude-opus-5-5" (or another`,
+                `   Claude model, written without a slash) in .bugzerorc.`
+              );
             }
-          );
-          if (response.data?.error) {
-            throw new Error(response.data.error.message || JSON.stringify(response.data.error));
-          }
-          const choice = response.data.choices[0];
-          return {
-            content: choice.message.content ?? "",
-            model,
-            usage: response.data.usage,
-            ...choice.finish_reason === "length" ? { truncated: true } : {}
-          };
-        } catch (error) {
-          let msg = error.message;
-          if (error.response?.data?.error?.message) {
-            msg = error.response.data.error.message;
-          } else if (error.response?.data?.message) {
-            msg = error.response.data.message;
-          }
-          console.error(`
-\u274C [BugZero] OpenRouter API Error: ${msg}`);
-          const hints = getErrorHints({ status: error.response?.status, message: msg, model });
-          for (const line of hints) console.error(line);
-          if (hints.length > 0) console.error();
-          throw new Error(`OpenRouter API failed: ${msg}`);
-        }
+            if (process.env.OPENAI_API_KEY) {
+              notes.push(
+                `   You have an OpenAI key set. To use OpenAI directly, set "model": "gpt-..." (an OpenAI model, written`,
+                `   without a slash) in .bugzerorc.`
+              );
+            }
+            return notes;
+          },
+          hints: ({ status, message, model }) => getErrorHints({ status, message, model })
+        });
+      }
+    };
+    var OUT_OF_CREDIT_CODES = /* @__PURE__ */ new Set([
+      "insufficient_quota",
+      "credit_balance_exhausted",
+      "project_spend_limit_exceeded",
+      "organization_spend_limit_exceeded",
+      "api_key_spend_limit_exceeded",
+      "organization_usage_limit_exceeded"
+    ]);
+    var CONTEXT_PATTERN2 = /maximum context length|context length|context window|too many tokens|reduce the length|string too long/i;
+    var MODEL_PATTERN2 = /model.{0,60}(does not exist|not found|do not have access)/i;
+    var REPLY_LIMIT_PATTERN = /max_tokens|max_completion_tokens/i;
+    function getOpenAIErrorHints({ status, code, type, message, model, connection }) {
+      if (connection) {
+        return [
+          "\u{1F449} Could not reach OpenAI. Check your internet connection.",
+          "   If you use a proxy, set it in your shell (a project's .env cannot set one), and set OPENAI_BASE_URL there if you use a gateway."
+        ];
+      }
+      if (status === 401) {
+        return ["\u{1F449} Please check that your OPENAI_API_KEY is correct and active."];
+      }
+      if (status === 429 && (code !== void 0 && OUT_OF_CREDIT_CODES.has(code) || type === "insufficient_quota")) {
+        return [
+          "\u{1F449} Your OpenAI account has no credit left, or has reached a spending limit.",
+          "   Add credit or raise the limit in the billing settings of your OpenAI account."
+        ];
+      }
+      if (status === 429) {
+        return [
+          "\u{1F449} OpenAI is rate limiting these requests. Wait a moment and try again.",
+          "   The limits depend on your account's usage tier, which rises as you spend."
+        ];
+      }
+      if (status === 403) {
+        return [
+          `\u{1F449} Your key is not allowed to use "${model}", or OpenAI is not available where you are.`,
+          "   Check the key's project and permissions in your OpenAI account, or choose another model."
+        ];
+      }
+      if (code === "context_length_exceeded" || CONTEXT_PATTERN2.test(message)) {
+        return [
+          `\u{1F449} The prompt was too large for "${model}".`,
+          "   Try again on a smaller failing scope, or choose a model with a larger context window."
+        ];
+      }
+      if (status === 404 || code === "model_not_found" || MODEL_PATTERN2.test(message)) {
+        return [
+          `\u{1F449} The model "${model}" was not found, or your account has no access to it. Check the spelling in .bugzerorc.`,
+          "   Some models are open only to accounts that have reached a usage tier."
+        ];
+      }
+      if (status === 400 && REPLY_LIMIT_PATTERN.test(message)) {
+        return [
+          `\u{1F449} "${model}" does not accept the reply limit BugZero sends.`,
+          "   Run without --max-tokens (and remove maxTokens from .bugzerorc), or choose another model."
+        ];
+      }
+      if (status !== void 0 && status >= 500) {
+        return ["\u{1F449} OpenAI could not answer right now. Wait a moment and try again."];
+      }
+      return [];
+    }
+    var DEFAULT_BASE_URL = "https://api.openai.com/v1";
+    var OpenAIProvider = class extends ChatCompletionsProvider {
+      constructor(options = {}) {
+        const base = (options.baseUrl ?? (process.env.OPENAI_BASE_URL || DEFAULT_BASE_URL)).replace(/\/+$/, "");
+        super({
+          service: "OpenAI",
+          keyName: "OPENAI_API_KEY",
+          url: `${base}/chat/completions`,
+          lengthField: "max_completion_tokens",
+          hints: getOpenAIErrorHints
+        });
       }
     };
     var import_sdk = __toESM2(require_sdk());
     var CREDITS_PATTERN2 = /credit balance|purchase credits|plans & billing/i;
-    var CONTEXT_PATTERN2 = /prompt is too long|too many tokens|exceed(?:s|ed)? (?:the )?context|context (?:window|limit|length)/i;
+    var CONTEXT_PATTERN3 = /prompt is too long|too many tokens|exceed(?:s|ed)? (?:the )?context|context (?:window|limit|length)/i;
     var OUTPUT_LIMIT_PATTERN = /max_tokens/i;
     function getAnthropicErrorHints({ status, message, model, connection }) {
       if (connection) {
@@ -151444,7 +151565,7 @@ var require_dist11 = __commonJS({
           '   Anthropic model IDs have no date on the end, for example "claude-opus-5-5".'
         ];
       }
-      if (status === 413 || CONTEXT_PATTERN2.test(message)) {
+      if (status === 413 || CONTEXT_PATTERN3.test(message)) {
         return [
           `\u{1F449} The prompt was too large for "${model}".`,
           "   Try again on a smaller failing scope, or choose a model with a larger context window."
@@ -151470,7 +151591,7 @@ var require_dist11 = __commonJS({
     var DEFAULT_MAX_TOKENS = 32e3;
     var FALLBACK_MODELS = /* @__PURE__ */ new Set(["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
     var FALLBACK_BETA = "server-side-fallback-2026-07-01";
-    var DEFAULT_BASE_URL = "https://api.anthropic.com";
+    var DEFAULT_BASE_URL2 = "https://api.anthropic.com";
     var AnthropicProvider = class {
       constructor(settings = {}) {
         this.settings = settings;
@@ -151479,7 +151600,7 @@ var require_dist11 = __commonJS({
       async invoke(prompt, options) {
         const model = resolveModel(options?.cwd);
         const client = new import_sdk.default({
-          baseURL: process.env.ANTHROPIC_BASE_URL || DEFAULT_BASE_URL,
+          baseURL: process.env.ANTHROPIC_BASE_URL || DEFAULT_BASE_URL2,
           maxRetries: this.settings.maxRetries
         });
         const request2 = {
@@ -151536,17 +151657,26 @@ var require_dist11 = __commonJS({
         }
       }
     };
+    var OPENAI_MODEL = /^(?:gpt-|chatgpt-|o\d)/;
     function providerFor(model) {
-      return model.startsWith("claude-") && !model.includes("/") ? "anthropic" : "openrouter";
+      if (model.includes("/")) return "openrouter";
+      if (model.startsWith("claude-")) return "anthropic";
+      return OPENAI_MODEL.test(model) ? "openai" : "openrouter";
     }
     function createProvider(providers = {}) {
       let anthropic = providers.anthropic;
+      let openai = providers.openai;
       let openrouter = providers.openrouter;
       return {
         invoke(prompt, options) {
-          if (providerFor(resolveModel(options?.cwd)) === "anthropic") {
+          const service = providerFor(resolveModel(options?.cwd));
+          if (service === "anthropic") {
             anthropic ??= new AnthropicProvider();
             return anthropic.invoke(prompt, options);
+          }
+          if (service === "openai") {
+            openai ??= new OpenAIProvider();
+            return openai.invoke(prompt, options);
           }
           openrouter ??= new OpenRouterProvider();
           return openrouter.invoke(prompt, options);
@@ -152228,7 +152358,7 @@ var require_dist13 = __commonJS({
         dir = parent;
       }
     }
-    var NETWORK_SETTINGS = /^(?:(?:npm_config_)?(?:(?:https?|all|no)_)?proxy|node_use_env_proxy|node_tls_reject_unauthorized|node_extra_ca_certs|anthropic_base_url)$/i;
+    var NETWORK_SETTINGS = /^(?:(?:npm_config_)?(?:(?:https?|all|no)_)?proxy|node_use_env_proxy|node_tls_reject_unauthorized|node_extra_ca_certs|anthropic_base_url|openai_base_url|openai_api_base)$/i;
     var reportedAsIgnored = /* @__PURE__ */ new Set();
     function reportIgnored(envPath, name) {
       const id = `${envPath}

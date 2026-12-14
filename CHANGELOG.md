@@ -9,6 +9,21 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Call OpenAI directly.** Set an OpenAI model written without a slash, such as `"model": "gpt-4o"` (any name
+  starting `gpt-`, `chatgpt-` or `o` and a digit), in `.bugzerorc`, and set `OPENAI_API_KEY`. Models with a slash,
+  such as `openai/gpt-4o`, still go through OpenRouter, and with no model set the OpenRouter default is used even
+  if only an OpenAI key exists. OpenAI errors (bad key, out of credit or over a spending limit, rate limit, prompt
+  too large, unknown model, cannot connect) are explained with hints.
+
+### Changed
+
+- `OPENAI_BASE_URL` and `OPENAI_API_BASE` are, like proxy settings, ignored in a project's `.env`; set them in
+  your shell or CI.
+- OpenRouter and OpenAI now share one client for the Chat Completions protocol. OpenRouter's behaviour is
+  unchanged, and when its key is missing and an OpenAI key is set, the message now says how to use OpenAI directly.
+
 ## [0.0.73] - 2026-12-09
 
 ### Added

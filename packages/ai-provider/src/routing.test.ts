@@ -20,9 +20,19 @@ describe("providerFor", () => {
     }
   );
 
-  it("treats anything else, including a bare name BugZero does not know, as OpenRouter", () => {
-    expect(providerFor("gpt-4o")).toBe("openrouter");
-    expect(providerFor("")).toBe("openrouter");
+  it.each(["gpt-4o", "gpt-4.1", "gpt-5.5", "gpt-6.3-astra", "gpt-6-luna", "chatgpt-4o-latest", "o1", "o3", "o3-mini", "o4-mini"])(
+    "sends %s straight to OpenAI",
+    (model) => {
+      expect(providerFor(model)).toBe("openai");
+    }
+  );
+
+  it.each(["openai/gpt-4o", "openai/o3"])("leaves %s on OpenRouter", (model) => {
+    expect(providerFor(model)).toBe("openrouter");
+  });
+
+  it.each(["", "gemini-2.5-pro", "llama3", "ogre-1", "omni"])("treats a bare name BugZero does not know, such as %j, as OpenRouter", (model) => {
+    expect(providerFor(model)).toBe("openrouter");
   });
 });
 
@@ -39,8 +49,10 @@ describe("createProvider", () => {
 
   function fakes() {
     const anthropic = { invoke: vi.fn(async () => ({ content: "from anthropic", model: "claude-opus-5-5" })) };
+    const openai = { invoke: vi.fn(async () => ({ content: "from openai", model: "gpt-4o" })) };
     const openrouter = { invoke: vi.fn(async () => ({ content: "from openrouter", model: "deepseek/deepseek-chat" })) };
-    return { anthropic, openrouter, provider: createProvider({ anthropic: anthropic as AIProvider, openrouter: openrouter as AIProvider }) };
+    const provider = createProvider({ anthropic: anthropic as AIProvider, openai: openai as AIProvider, openrouter: openrouter as AIProvider });
+    return { anthropic, openai, openrouter, provider };
   }
 
   it("uses OpenRouter when the project sets no model", async () => {
@@ -61,6 +73,18 @@ describe("createProvider", () => {
 
     expect(result.content).toBe("from anthropic");
     expect(anthropic.invoke).toHaveBeenCalledWith("fix", { cwd: dir, maxTokens: 900 });
+    expect(openrouter.invoke).not.toHaveBeenCalled();
+  });
+
+  it("uses OpenAI for a GPT model named without a slash, passing the options on", async () => {
+    fs.writeFileSync(path.join(dir, ".bugzerorc"), JSON.stringify({ model: "gpt-4o" }));
+    const { provider, anthropic, openai, openrouter } = fakes();
+
+    const result = await provider.invoke("fix", { cwd: dir, maxTokens: 900 });
+
+    expect(result.content).toBe("from openai");
+    expect(openai.invoke).toHaveBeenCalledWith("fix", { cwd: dir, maxTokens: 900 });
+    expect(anthropic.invoke).not.toHaveBeenCalled();
     expect(openrouter.invoke).not.toHaveBeenCalled();
   });
 
