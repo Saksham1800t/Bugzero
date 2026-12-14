@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.75] - 2026-12-14
+
 ### Added
 
 - **Call Gemini directly.** Set a Gemini model written without a slash, such as `"model": "gemini-2.5-flash"`
