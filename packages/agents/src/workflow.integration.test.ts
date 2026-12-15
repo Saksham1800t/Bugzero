@@ -8,16 +8,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { scriptedReplies, receivedPrompts, receivedOptions, modelReports } = vi.hoisted(() => ({
   scriptedReplies: [] as string[],
   receivedPrompts: [] as string[],
-  receivedOptions: [] as { maxTokens?: number }[],
-  // What the fake model says about each reply, besides its text. Tests change it to report other token counts.
-  modelReports: { extra: {} as Record<string, unknown> },
+  receivedOptions: [] as { maxTokens?: number; model?: string }[],
+  // What the fake model says about each reply, besides its text. Tests change it to report other token counts,
+  // or to fail every request that names a given model.
+  modelReports: { extra: {} as Record<string, unknown>, failFor: undefined as string | undefined },
 }));
 
 vi.mock("@opspilot/ai-provider", () => ({
   createProvider: () => ({
-    async invoke(prompt: string, options: { maxTokens?: number } = {}) {
+    async invoke(prompt: string, options: { maxTokens?: number; model?: string } = {}) {
       receivedPrompts.push(prompt);
       receivedOptions.push(options);
+      if (modelReports.failFor !== undefined && options.model === modelReports.failFor) {
+        throw new Error(`${options.model} is not reachable.`);
+      }
       const content = scriptedReplies.shift();
       if (content === undefined) throw new Error("The fake model was asked for more replies than were scripted.");
       return { content, model: "fake-model", usage: { prompt_tokens: 1, completion_tokens: 1 }, ...modelReports.extra };
@@ -48,6 +52,7 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
     receivedPrompts.length = 0;
     receivedOptions.length = 0;
     modelReports.extra = {};
+    modelReports.failFor = undefined;
 
     projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-workflow-int-"));
     // The build only passes once BOTH files have been fixed.
@@ -923,5 +928,149 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
     expect(fs.readFileSync(path.join(projectDir, "a.txt"), "utf8")).toBe("state: FIXED\n");
     expect(fs.readFileSync(path.join(projectDir, "b.txt"), "utf8")).toBe("state: FIXED\n");
     expect(state.appliedFix?.patches.map((p) => p.filePath)).toEqual(["a.txt", "b.txt"]);
+  });
+
+  describe("a cheaper model picking which files the main model is shown", () => {
+    const TRIAGE = "gemini-2.5-flash";
+    const pickAB = JSON.stringify({ files: ["a.txt", "b.txt"] });
+    const both = JSON.stringify({
+      rootCause: "both broken",
+      explanation: "Fixed both",
+      patches: [
+        { filePath: "a.txt", search: "broken", replace: "FIXED" },
+        { filePath: "b.txt", search: "broken", replace: "FIXED" },
+      ],
+    });
+    const logged = () => vi.mocked(console.log).mock.calls.flat().join("\n");
+    const run = (extra: Partial<Parameters<typeof runRepairWorkflow>[0]> = {}) =>
+      runRepairWorkflow({
+        cwd: projectDir,
+        logs: "error: a.txt b.txt c.txt d.txt are broken, see also .env",
+        maxAttempts: 2,
+        triageModel: TRIAGE,
+        ...extra,
+      });
+
+    beforeEach(() => {
+      fs.writeFileSync(path.join(projectDir, "c.txt"), "UNRELATED-C\n");
+      fs.writeFileSync(path.join(projectDir, "d.txt"), "UNRELATED-D\n");
+      fs.writeFileSync(path.join(projectDir, ".env"), "TOKEN=TOP-SECRET-VALUE\n");
+    });
+
+    it("asks the cheaper model first, and shows the main model only the files it picked", async () => {
+      scriptedReplies.push(pickAB, both);
+
+      const state = await run();
+
+      expect(state.success).toBe(true);
+      expect(state.attempts).toBe(1);
+      expect(receivedPrompts).toHaveLength(2);
+      expect(receivedOptions[0].model).toBe(TRIAGE);
+      expect(receivedOptions[1].model).toBeUndefined();
+      expect(receivedPrompts[1]).toContain("--- File: a.txt ---");
+      expect(receivedPrompts[1]).toContain("--- File: b.txt ---");
+      expect(receivedPrompts[1]).not.toContain("UNRELATED-C");
+      expect(receivedPrompts[1]).not.toContain("UNRELATED-D");
+      expect(logged()).toContain("Triage");
+      expect(logged()).toContain("Showing 2 of 4 files");
+    });
+
+    it("sends the cheaper model the errors and file names, never file contents or secrets", async () => {
+      scriptedReplies.push(pickAB, both);
+
+      await run();
+
+      const triagePrompt = receivedPrompts[0];
+      for (const name of ["a.txt", "b.txt", "c.txt", "d.txt"]) expect(triagePrompt).toContain(`- ${name}`);
+      expect(triagePrompt).toContain("are broken");
+      expect(triagePrompt).not.toContain("state: broken");
+      expect(triagePrompt).not.toContain("UNRELATED");
+      expect(triagePrompt).not.toContain("TOP-SECRET-VALUE");
+      expect(triagePrompt).not.toContain("- .env");
+    });
+
+    it("counts the cheaper model's tokens in the run's total", async () => {
+      scriptedReplies.push(pickAB, both);
+
+      const state = await run({ maxTokens: 50_000 });
+
+      expect(state.promptTokens).toBe(2);
+      expect(state.completionTokens).toBe(2);
+      expect(receivedOptions[0].maxTokens).toBeLessThanOrEqual(500);
+    });
+
+    it("shows every file as usual when the cheaper model's reply names none of them", async () => {
+      scriptedReplies.push("I would look at the first two.", both);
+
+      const state = await run();
+
+      expect(state.success).toBe(true);
+      for (const marker of ["state: broken", "UNRELATED-C", "UNRELATED-D"]) expect(receivedPrompts[1]).toContain(marker);
+      expect(logged()).toContain("every file is shown");
+    });
+
+    it("shows every file as usual when the cheaper model cannot be reached, and says why", async () => {
+      modelReports.failFor = TRIAGE;
+      scriptedReplies.push(both);
+
+      const state = await run();
+
+      expect(state.success).toBe(true);
+      expect(receivedPrompts[1]).toContain("UNRELATED-C");
+      expect(vi.mocked(console.warn).mock.calls.flat().join(" ")).toContain(`${TRIAGE} is not reachable.`);
+    });
+
+    it("makes no extra request when there are too few files to choose among", async () => {
+      scriptedReplies.push(both);
+
+      const state = await run({ logs: "error: a.txt and b.txt are broken" });
+
+      expect(state.success).toBe(true);
+      expect(receivedPrompts).toHaveLength(1);
+      expect(receivedOptions[0].model).toBeUndefined();
+    });
+
+    it("makes no extra request when no triage model is set", async () => {
+      scriptedReplies.push(both);
+
+      await run({ triageModel: undefined });
+
+      expect(receivedPrompts).toHaveLength(1);
+      expect(receivedPrompts[0]).toContain("UNRELATED-C");
+    });
+
+    it("judges each attempt by its own errors, so a later attempt that names one file has no triage", async () => {
+      scriptedReplies.push(pickAB, reply("a.txt", "a"), reply("b.txt", "b"));
+
+      const state = await run({ maxAttempts: 3 });
+
+      expect(state.success).toBe(true);
+      expect(state.attempts).toBe(2);
+      expect(receivedOptions.map((options) => options.model)).toEqual([TRIAGE, undefined, undefined]);
+    });
+
+    it("counts the cheaper model's tokens even when the budget then has no room for the fix", async () => {
+      modelReports.extra = { usage: { prompt_tokens: 9000, completion_tokens: 800 } };
+      scriptedReplies.push(pickAB, both);
+
+      const state = await run({ maxTokens: 10_000 });
+
+      expect(state.success).toBe(false);
+      expect(state.attempts).toBe(0);
+      expect(receivedPrompts).toHaveLength(1);
+      expect(state.promptTokens).toBe(9000);
+      expect(state.completionTokens).toBe(800);
+      expect(state.budgetStop).toContain("9800 already used");
+    });
+
+    it("skips the cheaper model when the budget has no room even for that", async () => {
+      scriptedReplies.push(both);
+
+      const state = await run({ maxTokens: 50 });
+
+      expect(receivedPrompts).toHaveLength(0);
+      expect(state.success).toBe(false);
+      expect(logged()).toContain("no room");
+    });
   });
 });

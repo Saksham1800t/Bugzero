@@ -1,7 +1,14 @@
 import { StateGraph, START, END } from "@langchain/langgraph";
 import { GraphState } from "./state";
 import { createProvider } from "@opspilot/ai-provider";
-import { buildAnalysisPrompt } from "@opspilot/prompts";
+import {
+  buildAnalysisPrompt,
+  buildTriagePrompt,
+  listContextFiles,
+  MAX_TRIAGE_FILES,
+  MIN_FILES_TO_TRIAGE,
+  parseTriageReply,
+} from "@opspilot/prompts";
 import { getProtectionSettings } from "@opspilot/config";
 import { applyPatches, previewPatches, renderUnifiedDiff } from "@opspilot/patcher";
 import {
@@ -34,9 +41,20 @@ function protectionFor(cwd: string) {
  * prompt with this same function, so what you preview is what is sent. Calls no model and changes nothing.
  * `toolRequests` is how many requests to read and search the project the model is offered (none by default).
  */
-export function previewAnalysisPrompt(cwd: string, logs: string, options: { toolRequests?: number } = {}): string {
-  return buildAnalysisPrompt(logs, cwd, { rules: protectionFor(cwd), toolRequests: options.toolRequests });
+export function previewAnalysisPrompt(
+  cwd: string,
+  logs: string,
+  options: { toolRequests?: number; onlyFiles?: readonly string[] } = {}
+): string {
+  return buildAnalysisPrompt(logs, cwd, {
+    rules: protectionFor(cwd),
+    toolRequests: options.toolRequests,
+    onlyFiles: options.onlyFiles,
+  });
 }
+
+/** The triage model's reply is a short list of paths, so it never needs more room than this. */
+const TRIAGE_REPLY_TOKENS = 500;
 
 /** The fix in a model's reply, or null (with a warning) when the reply does not hold a usable one. */
 function parseFix(response: string): AIFixSuggestion | null {
@@ -96,8 +114,56 @@ async function analyzeNode(state: typeof GraphState.State) {
     return result.content;
   };
 
+  /**
+   * Asks the cheaper triage model which of the files the errors name the main model needs, when one is set.
+   * Gives back those files, or undefined when every file should be shown as usual: nothing to choose among, no
+   * room in the token budget, a request that failed, or a reply that names no offered file. Costs count in `spent`.
+   */
+  const triage = async (): Promise<string[] | undefined> => {
+    const model = state.triageModel;
+    if (!model) return undefined;
+
+    const files = listContextFiles(state.logs, state.cwd, protectionFor(state.cwd));
+    if (files.length < MIN_FILES_TO_TRIAGE) return undefined;
+
+    const prompt = buildTriagePrompt(state.logs, files);
+    const used = () => state.promptTokens + state.completionTokens + spent.promptTokens + spent.completionTokens;
+    const budget = checkBudget(state.maxTokens, used(), prompt);
+    if (!budget.allowed) {
+      console.log("[BugZero] Skipping the triage step: the token budget has no room for it.");
+      return undefined;
+    }
+
+    console.log(`\n[BugZero] Triage — asking ${model} which of ${files.length} files to show…`);
+    try {
+      const result = await provider.invoke(prompt, {
+        cwd: state.cwd,
+        model,
+        maxTokens: Math.min(budget.maxReplyTokens ?? TRIAGE_REPLY_TOKENS, TRIAGE_REPLY_TOKENS),
+      });
+      const tokens = countCallTokens(state.maxTokens, prompt, result);
+      spent.promptTokens += tokens.promptTokens;
+      spent.completionTokens += tokens.completionTokens;
+      spent.estimated ||= tokens.estimated;
+
+      const chosen = parseTriageReply(result.content, files.slice(0, MAX_TRIAGE_FILES));
+      if (!chosen) {
+        console.log("[BugZero] The triage reply named none of the files, so every file is shown.");
+        return undefined;
+      }
+      console.log(`[BugZero] Showing ${chosen.length} of ${files.length} files: ${chosen.join(", ")}`);
+      return chosen;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`[BugZero] The triage step failed, so every file is shown. ${message}`);
+      return undefined;
+    }
+  };
+
+  const onlyFiles = await triage();
+
   const { reply, limitReached } = await runToolConversation({
-    prompt: previewAnalysisPrompt(state.cwd, state.logs, { toolRequests: maxRequests }),
+    prompt: previewAnalysisPrompt(state.cwd, state.logs, { toolRequests: maxRequests, onlyFiles }),
     cwd: state.cwd,
     rules: protectionFor(state.cwd),
     maxRequests,
@@ -106,8 +172,10 @@ async function analyzeNode(state: typeof GraphState.State) {
       console.log(`[BugZero] The AI asked to look further (request ${used} of ${maxRequests}): ${summary}`),
   });
 
-  // Nothing was sent, so this was not an attempt.
-  if (sent === 0) return { budgetStop };
+  // Nothing was sent to the main model, so this was not an attempt. A triage request may have been, and counts.
+  if (sent === 0) {
+    return { budgetStop, promptTokens: spent.promptTokens, completionTokens: spent.completionTokens, tokensEstimated: spent.estimated };
+  }
 
   const cost = {
     attempts: attempt,
@@ -315,6 +383,11 @@ export interface RepairInput {
   tools?: boolean;
   /** With `tools`, the most such requests in each attempt (default 3) */
   maxToolRequests?: number;
+  /**
+   * A cheaper model that, before each attempt, picks which of the files the errors name the main model is shown.
+   * It is sent the errors and those file names, never the files. Not given: every file is shown.
+   */
+  triageModel?: string;
   /** The project's own build, lint and test commands; steps not listed run their package.json script */
   commands?: StepCommands;
   /** Which step the starting failure came from; lets the very first attempt be compared with it */

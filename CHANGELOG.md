@@ -9,6 +9,13 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Pick files with a cheaper model.** `bugzero rescue --triage-model <model>`, or `"triageModel"` in `.bugzerorc`,
+  first asks a cheaper model which of the files the errors mention the main model needs, and shows the main model
+  only those. It is sent the errors and the file names, never file contents. Off by default; any failure falls back
+  to showing every file. Its tokens count against `--max-tokens`. See `docs/PRIVACY.md`.
+
 ## [0.0.76] - 2026-12-15
 
 ### Added

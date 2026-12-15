@@ -31,6 +31,7 @@ import {
   resolvePatience,
   resolveTimeoutMs,
   resolveTools,
+  resolveTriageModel,
 } from "./options";
 import { assertProject } from "./project-check";
 import { createProvider } from "@opspilot/ai-provider";
@@ -138,6 +139,11 @@ export interface OrchestrateOptions {
   tools?: boolean;
   /** `rescue` only: with tools on, the most such requests per attempt (default: from .bugzerorc, else 3) */
   maxToolRequests?: number;
+  /**
+   * `rescue` only: a cheaper model that picks which of the files the errors name the main model is shown. It is
+   * sent the errors and those file names, not the files (default: from .bugzerorc, else none).
+   */
+  triageModel?: string;
   /** When true, only analyse — never write files */
   dryRun?: boolean;
   /** Stop any build/lint/test command that runs longer than this many seconds (default: no limit) */
@@ -195,6 +201,7 @@ export async function orchestrateAndFix(
   const maxTokens = resolveMaxTokens(options.maxTokens, config.maxTokens);
   const tools = resolveTools(options.tools, config.tools);
   const maxToolRequests = resolveMaxToolRequests(options.maxToolRequests, config.maxToolRequests);
+  const triageModel = resolveTriageModel(options.triageModel, config.triageModel);
   const project = projectCommands(cwd, config.commands);
   const commands = project.commands;
   assertProject(cwd, commands);
@@ -208,6 +215,16 @@ export async function orchestrateAndFix(
     } else if (options.maxToolRequests !== undefined) {
       console.log("[BugZero] --max-tool-requests has no effect because tools are off (turn them on with --tools).");
     }
+  };
+
+  /** Said once it is clear a fix will be asked for (or previewed), since the errors go to one more model. */
+  const announceTriage = (previewOnly: boolean) => {
+    if (!triageModel) return;
+    console.log(
+      previewOnly
+        ? `[BugZero] Triage is on (${triageModel}), but --print-prompt calls no model, so every file the errors name is shown below.`
+        : `[BugZero] Triage on: ${triageModel} sees the errors and the names of the files they mention, and picks which files the main model is shown.`
+    );
   };
 
   // ── Step 1: Initial validation run ──────────────────────────────────────
@@ -237,6 +254,7 @@ export async function orchestrateAndFix(
   if (options.printPrompt) {
     console.log("[BugZero] --print-prompt: showing the first prompt without sending it.");
     announceTools();
+    announceTriage(true);
     return {
       success: false,
       attempts: 0,
@@ -267,6 +285,7 @@ export async function orchestrateAndFix(
 
   // ── Step 3: AI fix loop via LangGraph ───────────────────────────────────
   announceTools();
+  announceTriage(false);
   const finalState = await runRepairWorkflow({
     cwd,
     logs: pipelineResult.output,
@@ -278,6 +297,7 @@ export async function orchestrateAndFix(
     maxTokens,
     tools,
     maxToolRequests,
+    triageModel,
     commands,
     initialStep: pipelineResult.step,
   });

@@ -151300,6 +151300,7 @@ var require_dist11 = __commonJS({
       getGeminiErrorHints: () => getGeminiErrorHints,
       getOllamaErrorHints: () => getOllamaErrorHints,
       getOpenAIErrorHints: () => getOpenAIErrorHints,
+      modelFor: () => modelFor,
       ollamaAddress: () => ollamaAddress,
       providerFor: () => providerFor,
       resolveModel: () => resolveModel
@@ -151319,6 +151320,9 @@ var require_dist11 = __commonJS({
       }
       return DEFAULT_MODEL;
     }
+    function modelFor(options) {
+      return options?.model || resolveModel(options?.cwd);
+    }
     var import_axios = __toESM2(require_axios());
     var ChatCompletionsProvider = class {
       constructor(config) {
@@ -151327,7 +151331,7 @@ var require_dist11 = __commonJS({
       config;
       async invoke(prompt, options) {
         const { service, keyName, lengthField } = this.config;
-        const model = resolveModel(options?.cwd);
+        const model = modelFor(options);
         const url = typeof this.config.url === "function" ? this.config.url() : this.config.url;
         const sentModel = this.config.requestModel ? this.config.requestModel(model) : model;
         const apiKey = keyName ? process.env[keyName] : void 0;
@@ -151682,7 +151686,7 @@ var require_dist11 = __commonJS({
       }
       options;
       async invoke(prompt, options) {
-        const model = resolveModel(options?.cwd);
+        const model = modelFor(options);
         const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
         if (!apiKey) {
           console.error(`
@@ -151831,7 +151835,7 @@ var require_dist11 = __commonJS({
       }
       settings;
       async invoke(prompt, options) {
-        const model = resolveModel(options?.cwd);
+        const model = modelFor(options);
         const client = new import_sdk.default({
           baseURL: process.env.ANTHROPIC_BASE_URL || DEFAULT_BASE_URL3,
           maxRetries: this.settings.maxRetries
@@ -151906,7 +151910,7 @@ var require_dist11 = __commonJS({
       let openrouter = providers.openrouter;
       return {
         invoke(prompt, options) {
-          const service = providerFor(resolveModel(options?.cwd));
+          const service = providerFor(modelFor(options));
           if (service === "anthropic") {
             anthropic ??= new AnthropicProvider();
             return anthropic.invoke(prompt, options);
@@ -151971,8 +151975,13 @@ var require_dist12 = __commonJS({
       MAX_SEARCH_MATCHES: () => MAX_SEARCH_MATCHES,
       MAX_SEARCH_MATCHES_PER_FILE: () => MAX_SEARCH_MATCHES_PER_FILE,
       MAX_SEARCH_TEXT_CHARS: () => MAX_SEARCH_TEXT_CHARS,
+      MAX_TRIAGE_FILES: () => MAX_TRIAGE_FILES,
+      MIN_FILES_TO_TRIAGE: () => MIN_FILES_TO_TRIAGE,
       SEARCH_REQUEST_EXAMPLE: () => SEARCH_REQUEST_EXAMPLE,
       buildAnalysisPrompt: () => buildAnalysisPrompt,
+      buildTriagePrompt: () => buildTriagePrompt,
+      listContextFiles: () => listContextFiles,
+      parseTriageReply: () => parseTriageReply,
       toolInstructions: () => toolInstructions,
       truncateLogs: () => truncateLogs
     });
@@ -152041,7 +152050,7 @@ ${tail}`;
       }
       return null;
     }
-    function getContextFiles(logs, cwd, rules) {
+    function getContextFiles(logs, cwd, rules, probe = {}) {
       const candidates = /* @__PURE__ */ new Set();
       const quotedRegex = /['"`]([^'"`\n]+)['"`]/g;
       let match;
@@ -152082,16 +152091,19 @@ ${tail}`;
         }
         if ((0, import_shared2.projectRelativePaths)(cwd, filePath).some((rel) => rules.secretBlockedBy(rel) !== void 0)) return;
         if (processedFiles.has(filePath)) return;
-        if (context2.length >= MAX_CONTEXT_CHARS) return;
+        if (context2.length >= MAX_CONTEXT_CHARS && !probe.found) return;
         const ordinary = CONTEXT_EXTENSIONS.test(filePath);
         if (!ordinary) {
           const paths = (0, import_shared2.projectRelativePaths)(cwd, filePath);
           if (paths.some((rel) => rules.readBlockedBy(rel) !== void 0 || rules.editBlockedBy(rel) !== void 0)) return;
         }
+        const shownAs = relPath.split(import_path2.default.sep).join("/");
+        if (probe.only && !probe.only.has(shownAs)) return;
         processedFiles.add(filePath);
         try {
           const bytes = import_fs2.default.readFileSync(filePath);
           if (!ordinary && bytes.includes(0)) return;
+          probe.found?.push(shownAs);
           let content = bytes.toString("utf-8");
           if (content.length > MAX_FILE_CHARS) {
             const omitted = content.length - MAX_FILE_CHARS;
@@ -152166,6 +152178,16 @@ ${content}
       }
       return context2;
     }
+    function errorsIn(errorOutput) {
+      const warningMarker = "\u26A0\uFE0F [BugZero System Warning]";
+      const compilerLogs = errorOutput.includes(warningMarker) ? errorOutput.split(warningMarker)[0].trim() : errorOutput;
+      return truncateLogs(compilerLogs);
+    }
+    function listContextFiles(errorOutput, cwd, rules = (0, import_shared2.createProtectedPathRules)()) {
+      const found = [];
+      getContextFiles(errorsIn(errorOutput), cwd, rules, { found });
+      return found;
+    }
     function buildAnalysisPrompt(errorOutput, cwd, options = {}) {
       const warningMarker = "\u26A0\uFE0F [BugZero System Warning]";
       let compilerLogs = errorOutput;
@@ -152183,7 +152205,9 @@ ${w}`).join("\n\n")}
 **CRITICAL RULE:** Do NOT suggest modifying or creating the files listed under "Previous Failed Attempts" if they failed with a "File not found" or "Search string not found" error. You must inspect the compiler error logs below to find the actual file that exists and contains the error.`;
       }
       compilerLogs = truncateLogs(compilerLogs);
-      const contextSection = getContextFiles(compilerLogs, cwd, options.rules ?? (0, import_shared2.createProtectedPathRules)());
+      const contextSection = getContextFiles(compilerLogs, cwd, options.rules ?? (0, import_shared2.createProtectedPathRules)(), {
+        only: options.onlyFiles ? new Set(options.onlyFiles) : void 0
+      });
       const toolSection = options.toolRequests ? `
 
 ${toolInstructions(options.toolRequests)}` : "";
@@ -152221,6 +152245,45 @@ Critical rules:
 - Each "replace" must be syntactically valid code.
 - If two patches target the same file, list them in the order they should be applied, and make sure each "search" reflects the file's content *after* the previous patch in this list has been applied to it.
 - Do NOT add backticks, markdown, or any text outside the JSON object.${toolSection}`;
+    }
+    var MAX_TRIAGE_FILES = 60;
+    var MIN_FILES_TO_TRIAGE = 3;
+    var MAX_TRIAGE_LOG_CHARS = 8e3;
+    function buildTriagePrompt(errorOutput, files) {
+      const listed = files.slice(0, MAX_TRIAGE_FILES);
+      return `You help a coding assistant decide which source files to read before it fixes a failing build, lint or test run.
+
+Here is the error output (very long output is shortened in the middle):
+
+\`\`\`
+${truncateLogs(errorOutput, MAX_TRIAGE_LOG_CHARS)}
+\`\`\`
+
+These files are mentioned by the errors or sit next to files that are:
+${listed.map((file) => `- ${file}`).join("\n")}
+
+Choose the files the assistant must read to understand and fix these errors: every file the errors point at, and any other listed file the fix is likely to need. Leave out files that have nothing to do with the errors.
+
+Reply with ONLY a JSON object in this shape, with paths written exactly as listed above and no other text:
+{"files": ["path/one.ts", "path/two.ts"]}`;
+    }
+    function normalized(file) {
+      return file.trim().replace(/\\/g, "/").replace(/^(?:\.\/)+/, "");
+    }
+    function parseTriageReply(reply, offered) {
+      const json = reply.match(/\{[\s\S]*\}/) ?? reply.match(/\[[\s\S]*\]/);
+      if (!json) return null;
+      let parsed;
+      try {
+        parsed = JSON.parse(json[0]);
+      } catch {
+        return null;
+      }
+      const named = Array.isArray(parsed) ? parsed : parsed?.files;
+      if (!Array.isArray(named)) return null;
+      const chosen = new Set(named.filter((file) => typeof file === "string").map(normalized));
+      const kept = offered.slice(0, MAX_TRIAGE_FILES).filter((file) => chosen.has(file));
+      return kept.length > 0 ? kept : null;
     }
   }
 });
@@ -153486,6 +153549,11 @@ var require_dist15 = __commonJS({
         reducer: (_, value) => value ?? 3,
         default: () => 3
       }),
+      /** A cheaper model that picks which files the main model is shown (undefined = every file is shown) */
+      triageModel: (0, import_langgraph.Annotation)({
+        reducer: (_, value) => value,
+        default: () => void 0
+      }),
       /** The project's own build, lint and test commands (undefined = its package.json scripts) */
       commands: (0, import_langgraph.Annotation)({
         reducer: (_, value) => value,
@@ -153896,8 +153964,13 @@ ${remainingNote(maxRequests - used)}`;
       return (0, import_shared32.createProtectedPathRules)((0, import_config.getProtectionSettings)(cwd));
     }
     function previewAnalysisPrompt(cwd, logs, options = {}) {
-      return (0, import_prompts5.buildAnalysisPrompt)(logs, cwd, { rules: protectionFor(cwd), toolRequests: options.toolRequests });
+      return (0, import_prompts5.buildAnalysisPrompt)(logs, cwd, {
+        rules: protectionFor(cwd),
+        toolRequests: options.toolRequests,
+        onlyFiles: options.onlyFiles
+      });
     }
+    var TRIAGE_REPLY_TOKENS = 500;
     function parseFix(response) {
       try {
         const cleaned = response.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
@@ -153946,15 +154019,55 @@ ${remainingNote(maxRequests - used)}`;
         }
         return result.content;
       };
+      const triage = async () => {
+        const model = state.triageModel;
+        if (!model) return void 0;
+        const files = (0, import_prompts5.listContextFiles)(state.logs, state.cwd, protectionFor(state.cwd));
+        if (files.length < import_prompts5.MIN_FILES_TO_TRIAGE) return void 0;
+        const prompt = (0, import_prompts5.buildTriagePrompt)(state.logs, files);
+        const used = () => state.promptTokens + state.completionTokens + spent.promptTokens + spent.completionTokens;
+        const budget = (0, import_shared32.checkBudget)(state.maxTokens, used(), prompt);
+        if (!budget.allowed) {
+          console.log("[BugZero] Skipping the triage step: the token budget has no room for it.");
+          return void 0;
+        }
+        console.log(`
+[BugZero] Triage \u2014 asking ${model} which of ${files.length} files to show\u2026`);
+        try {
+          const result = await provider.invoke(prompt, {
+            cwd: state.cwd,
+            model,
+            maxTokens: Math.min(budget.maxReplyTokens ?? TRIAGE_REPLY_TOKENS, TRIAGE_REPLY_TOKENS)
+          });
+          const tokens = (0, import_shared32.countCallTokens)(state.maxTokens, prompt, result);
+          spent.promptTokens += tokens.promptTokens;
+          spent.completionTokens += tokens.completionTokens;
+          spent.estimated ||= tokens.estimated;
+          const chosen = (0, import_prompts5.parseTriageReply)(result.content, files.slice(0, import_prompts5.MAX_TRIAGE_FILES));
+          if (!chosen) {
+            console.log("[BugZero] The triage reply named none of the files, so every file is shown.");
+            return void 0;
+          }
+          console.log(`[BugZero] Showing ${chosen.length} of ${files.length} files: ${chosen.join(", ")}`);
+          return chosen;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          console.warn(`[BugZero] The triage step failed, so every file is shown. ${message}`);
+          return void 0;
+        }
+      };
+      const onlyFiles = await triage();
       const { reply, limitReached } = await runToolConversation({
-        prompt: previewAnalysisPrompt(state.cwd, state.logs, { toolRequests: maxRequests }),
+        prompt: previewAnalysisPrompt(state.cwd, state.logs, { toolRequests: maxRequests, onlyFiles }),
         cwd: state.cwd,
         rules: protectionFor(state.cwd),
         maxRequests,
         ask,
         onRequest: (summary, used) => console.log(`[BugZero] The AI asked to look further (request ${used} of ${maxRequests}): ${summary}`)
       });
-      if (sent === 0) return { budgetStop };
+      if (sent === 0) {
+        return { budgetStop, promptTokens: spent.promptTokens, completionTokens: spent.completionTokens, tokensEstimated: spent.estimated };
+      }
       const cost = {
         attempts: attempt,
         modelUsed,
@@ -154151,7 +154264,8 @@ var require_dist16 = __commonJS({
       resolveMaxToolRequests: () => resolveMaxToolRequests,
       resolvePatience: () => resolvePatience,
       resolveTimeoutMs: () => resolveTimeoutMs,
-      resolveTools: () => resolveTools
+      resolveTools: () => resolveTools,
+      resolveTriageModel: () => resolveTriageModel
     });
     module2.exports = __toCommonJS2(index_exports);
     var import_fs2 = __toESM2(require("fs"));
@@ -154367,6 +154481,15 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       }
       return value;
     }
+    function resolveTriageModel(flag, configured) {
+      const value = flag !== void 0 ? flag : configured;
+      if (value === void 0) return void 0;
+      if (typeof value !== "string" || value.trim() === "") {
+        const source = flag !== void 0 ? "--triage-model" : "triageModel in .bugzerorc";
+        throw new Error(`${source} must be a model name such as "gemini-2.5-flash" (received ${JSON.stringify(value) ?? String(value)}).`);
+      }
+      return value.trim();
+    }
     var STEP_NAMES = ["build", "lint", "test"];
     function resolveCommands(configured) {
       if (configured === void 0) return {};
@@ -154492,6 +154615,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       const maxTokens = resolveMaxTokens(options.maxTokens, config.maxTokens);
       const tools = resolveTools(options.tools, config.tools);
       const maxToolRequests = resolveMaxToolRequests(options.maxToolRequests, config.maxToolRequests);
+      const triageModel = resolveTriageModel(options.triageModel, config.triageModel);
       const project = projectCommands(cwd, config.commands);
       const commands = project.commands;
       assertProject(cwd, commands);
@@ -154504,6 +154628,12 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         } else if (options.maxToolRequests !== void 0) {
           console.log("[BugZero] --max-tool-requests has no effect because tools are off (turn them on with --tools).");
         }
+      };
+      const announceTriage = (previewOnly) => {
+        if (!triageModel) return;
+        console.log(
+          previewOnly ? `[BugZero] Triage is on (${triageModel}), but --print-prompt calls no model, so every file the errors name is shown below.` : `[BugZero] Triage on: ${triageModel} sees the errors and the names of the files they mention, and picks which files the main model is shown.`
+        );
       };
       console.log(`[BugZero] Running validation pipeline in: ${cwd}`);
       const pipelineResult = await (0, import_analyzers3.runValidationPipeline)(cwd, { timeoutMs, commands });
@@ -154527,6 +154657,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       if (options.printPrompt) {
         console.log("[BugZero] --print-prompt: showing the first prompt without sending it.");
         announceTools();
+        announceTriage(true);
         return {
           success: false,
           attempts: 0,
@@ -154554,6 +154685,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         };
       }
       announceTools();
+      announceTriage(false);
       const finalState = await (0, import_agents.runRepairWorkflow)({
         cwd,
         logs: pipelineResult.output,
@@ -154565,6 +154697,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         maxTokens,
         tools,
         maxToolRequests,
+        triageModel,
         commands,
         initialStep: pipelineResult.step
       });

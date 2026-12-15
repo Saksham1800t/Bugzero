@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import type { InvokeOptions } from "./provider";
 
 /** The model used when the project's .bugzerorc does not name one. It goes through OpenRouter. */
 export const DEFAULT_MODEL = "deepseek/deepseek-chat";
@@ -16,4 +17,9 @@ export function resolveModel(cwd?: string): string {
     // fall through to default
   }
   return DEFAULT_MODEL;
+}
+
+/** The model for one request: the one the caller names, else the project's. */
+export function modelFor(options?: Pick<InvokeOptions, "cwd" | "model">): string {
+  return options?.model || resolveModel(options?.cwd);
 }

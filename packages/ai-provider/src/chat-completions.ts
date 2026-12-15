@@ -1,5 +1,5 @@
 import axios from "axios";
-import { resolveModel } from "./model";
+import { modelFor } from "./model";
 import { AIProvider, InvokeOptions, InvokeResult } from "./provider";
 
 /** What a failed request tells us, for choosing the follow-up lines to print. */
@@ -46,7 +46,7 @@ export class ChatCompletionsProvider implements AIProvider {
 
   async invoke(prompt: string, options?: InvokeOptions): Promise<InvokeResult> {
     const { service, keyName, lengthField } = this.config;
-    const model = resolveModel(options?.cwd);
+    const model = modelFor(options);
     const url = typeof this.config.url === "function" ? this.config.url() : this.config.url;
     const sentModel = this.config.requestModel ? this.config.requestModel(model) : model;
 

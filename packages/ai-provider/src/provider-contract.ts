@@ -80,6 +80,16 @@ export function describeProviderContract(subject: ProviderUnderTest): void {
       expect(fake.requests()[0].authorization).toBe(subject.keyName ? "Bearer test-key" : undefined);
     });
 
+    it("uses the model a request names instead of the one in .bugzerorc", async () => {
+      const fake = await start();
+      const other = `${subject.model}-other`;
+
+      const result = await fake.provider.invoke("pick files", { cwd: dir, model: other });
+
+      expect(fake.requests()[0].model).toBe(other);
+      expect(result.model).toBe(other);
+    });
+
     it("reports prompt, completion and total tokens", async () => {
       const fake = await start(() => ({ kind: "ok", promptTokens: 120, completionTokens: 30 }));
 

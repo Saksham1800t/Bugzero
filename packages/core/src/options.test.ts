@@ -11,6 +11,7 @@ import {
   resolvePatience,
   resolveTimeoutMs,
   resolveTools,
+  resolveTriageModel,
 } from "./options";
 
 describe("resolveTimeoutMs", () => {
@@ -206,6 +207,29 @@ describe("resolveMaxToolRequests", () => {
 
   it.each([[0], ["3"], [null], [100]])("rejects %j in .bugzerorc, naming the file", (value) => {
     expect(() => resolveMaxToolRequests(undefined, value)).toThrow("maxToolRequests in .bugzerorc");
+  });
+});
+
+describe("resolveTriageModel", () => {
+  it("is off unless a model is named", () => {
+    expect(resolveTriageModel(undefined, undefined)).toBeUndefined();
+  });
+
+  it("takes the flag over .bugzerorc", () => {
+    expect(resolveTriageModel(undefined, "gemini-2.5-flash")).toBe("gemini-2.5-flash");
+    expect(resolveTriageModel("ollama/llama3.2", "gemini-2.5-flash")).toBe("ollama/llama3.2");
+  });
+
+  it("trims the name", () => {
+    expect(resolveTriageModel("  gpt-4o-mini ", undefined)).toBe("gpt-4o-mini");
+  });
+
+  it.each([[""], ["   "]])("rejects the blank flag %j, naming the flag", (value) => {
+    expect(() => resolveTriageModel(value, undefined)).toThrow("--triage-model must be a model name");
+  });
+
+  it.each([[""], ["  "], [true], [false], [3], [null], [["gemini-2.5-flash"]]])("rejects %j in .bugzerorc, naming the file", (value) => {
+    expect(() => resolveTriageModel(undefined, value)).toThrow("triageModel in .bugzerorc must be a model name");
   });
 });
 

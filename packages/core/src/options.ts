@@ -108,6 +108,21 @@ export function resolveMaxToolRequests(flag: number | undefined, configured: unk
   return value;
 }
 
+/**
+ * The cheaper model that picks which files the main model is shown: the `--triage-model` flag if given, else
+ * `triageModel` from `.bugzerorc`, else none (no triage). Anything that is not a model name is rejected, naming
+ * where it came from, rather than being ignored.
+ */
+export function resolveTriageModel(flag: string | undefined, configured: unknown): string | undefined {
+  const value = flag !== undefined ? flag : configured;
+  if (value === undefined) return undefined;
+  if (typeof value !== "string" || value.trim() === "") {
+    const source = flag !== undefined ? "--triage-model" : "triageModel in .bugzerorc";
+    throw new Error(`${source} must be a model name such as "gemini-2.5-flash" (received ${JSON.stringify(value) ?? String(value)}).`);
+  }
+  return value.trim();
+}
+
 const STEP_NAMES: readonly string[] = ["build", "lint", "test"];
 
 /**

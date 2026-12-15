@@ -16,6 +16,7 @@ import {
   resolveMaxToolRequests,
   resolvePatience,
   resolveTimeoutMs,
+  resolveTriageModel,
   REPORT_FILENAME,
 } from "@opspilot/core";
 import { buildErrorJson, buildHuntJson, buildRescueJson } from "./json-output";
@@ -132,6 +133,7 @@ program
   .option("--tools", "Let the AI model ask to read and search project files before proposing a fix (off by default; sends more of your code)")
   .option("--no-tools", "Do not offer those tools, even if .bugzerorc turns them on")
   .option("--max-tool-requests <n>", "With tools, the most such requests per attempt, 1 to 20 (default 3)")
+  .option("--triage-model <model>", "Let a cheaper model pick which files the main model is shown; it is sent the errors and file names (off by default)")
   .option("--dry-run", "Analyse only — print what would be fixed without writing files", false)
   .option("--approve", "Show each proposed fix as a diff and ask before writing it (needs an interactive terminal)")
   .option("--print-prompt", "Print the exact prompt that would be sent to the AI model, then stop (nothing is sent, no files are written)")
@@ -156,6 +158,8 @@ program
       const tools: boolean | undefined = opts.tools;
       const maxToolRequests = opts.maxToolRequests === undefined ? undefined : Number(opts.maxToolRequests);
       resolveMaxToolRequests(maxToolRequests, undefined); // a bad value fails here too
+      const triageModel: string | undefined = opts.triageModel;
+      resolveTriageModel(triageModel, undefined); // and a blank --triage-model
       const dryRun: boolean = opts.dryRun;
 
       // Approval only matters when something would be written, so --dry-run and --print-prompt do not need it.
@@ -180,6 +184,7 @@ program
       if (timeoutSeconds !== undefined) console.log(`   Timeout:     ${timeoutSeconds}s per command`);
       if (patience !== undefined) console.log(`   Patience:    ${patience === 0 ? "off" : `${patience} attempt(s) without progress`}`);
       if (maxTokens !== undefined) console.log(`   Token budget: ${maxTokens === 0 ? "no limit" : maxTokens}`);
+      if (triageModel !== undefined) console.log(`   Triage model: ${triageModel.trim()}`);
       if (focusTests === false) console.log(`   Focus tests: off (the full pipeline runs every time)`);
       if (dryRun) console.log(`   Mode:        DRY RUN (no files will be modified)`);
       console.log();
@@ -196,6 +201,7 @@ program
         maxTokens,
         tools,
         maxToolRequests,
+        triageModel,
       });
 
       if (result.promptPreview !== undefined) {

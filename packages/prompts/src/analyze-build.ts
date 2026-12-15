@@ -61,7 +61,15 @@ function resolveExistingPathPrefix(candidate: string): string | null {
   return null;
 }
 
-function getContextFiles(logs: string, cwd: string, rules: ProtectedPathRules): string {
+/** Narrows or inspects which files getContextFiles shows. */
+interface ContextProbe {
+  /** Show only these files (project-relative, with "/"). Directory listings are still shown. */
+  only?: ReadonlySet<string>;
+  /** Collect every file that would be shown, in order, ignoring the size limit on the context. */
+  found?: string[];
+}
+
+function getContextFiles(logs: string, cwd: string, rules: ProtectedPathRules, probe: ContextProbe = {}): string {
   const candidates = new Set<string>();
 
   // Heuristic 1: Extract anything inside quotes (single, double, or backticks)
@@ -126,7 +134,7 @@ function getContextFiles(logs: string, cwd: string, rules: ProtectedPathRules): 
     // file really is too, so a link cannot smuggle one in.
     if (projectRelativePaths(cwd, filePath).some((rel) => rules.secretBlockedBy(rel) !== undefined)) return;
     if (processedFiles.has(filePath)) return;
-    if (context.length >= MAX_CONTEXT_CHARS) return;
+    if (context.length >= MAX_CONTEXT_CHARS && !probe.found) return;
     // Files of the kinds listed in CONTEXT_EXTENSIONS have always been shown. Any other file an error names is
     // shown too, but not if it is one BugZero keeps away from the model or never edits (lockfiles, CI
     // configuration, build output, the project's `protect` list), nor if it is not text.
@@ -135,11 +143,14 @@ function getContextFiles(logs: string, cwd: string, rules: ProtectedPathRules): 
       const paths = projectRelativePaths(cwd, filePath);
       if (paths.some((rel) => rules.readBlockedBy(rel) !== undefined || rules.editBlockedBy(rel) !== undefined)) return;
     }
+    const shownAs = relPath.split(path.sep).join("/");
+    if (probe.only && !probe.only.has(shownAs)) return;
     processedFiles.add(filePath);
 
     try {
       const bytes = fs.readFileSync(filePath);
       if (!ordinary && bytes.includes(0)) return;
+      probe.found?.push(shownAs);
       let content = bytes.toString("utf-8");
       if (content.length > MAX_FILE_CHARS) {
         const omitted = content.length - MAX_FILE_CHARS;
@@ -224,6 +235,28 @@ export interface AnalysisPromptOptions {
    * Off unless 1 or more.
    */
   toolRequests?: number;
+  /**
+   * Show the contents of only these files (project-relative paths with "/", as listContextFiles gives them).
+   * Directory listings are still shown. Every file the errors name is shown when this is not given.
+   */
+  onlyFiles?: readonly string[];
+}
+
+/** The part of a run's output that holds the compiler, lint or test errors, shortened the way the prompt shortens it. */
+function errorsIn(errorOutput: string): string {
+  const warningMarker = "⚠️ [BugZero System Warning]";
+  const compilerLogs = errorOutput.includes(warningMarker) ? errorOutput.split(warningMarker)[0].trim() : errorOutput;
+  return truncateLogs(compilerLogs);
+}
+
+/**
+ * The files (project-relative paths with "/") whose contents the first prompt would show for this output, in the
+ * order it shows them. The same files the prompt would show: nothing secret, protected or outside the project.
+ */
+export function listContextFiles(errorOutput: string, cwd: string, rules: ProtectedPathRules = createProtectedPathRules()): string[] {
+  const found: string[] = [];
+  getContextFiles(errorsIn(errorOutput), cwd, rules, { found });
+  return found;
 }
 
 export function buildAnalysisPrompt(errorOutput: string, cwd: string, options: AnalysisPromptOptions = {}): string {
@@ -242,7 +275,9 @@ export function buildAnalysisPrompt(errorOutput: string, cwd: string, options: A
 
   compilerLogs = truncateLogs(compilerLogs);
 
-  const contextSection = getContextFiles(compilerLogs, cwd, options.rules ?? createProtectedPathRules());
+  const contextSection = getContextFiles(compilerLogs, cwd, options.rules ?? createProtectedPathRules(), {
+    only: options.onlyFiles ? new Set(options.onlyFiles) : undefined,
+  });
   const toolSection = options.toolRequests ? `\n\n${toolInstructions(options.toolRequests)}` : "";
 
   return `You are an expert software engineer specialising in fixing build, lint, and test failures.

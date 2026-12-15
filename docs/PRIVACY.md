@@ -17,6 +17,9 @@ newer version, the code is the final word.
   `node_modules`, build output or `.git`.
 - If you turn on `--tools` (off by default), the model can also ask for **other files and search results**
   from your project. See [With --tools](#with---tools).
+- If you set a `triageModel` (off by default), your error output and the **names** of the files it mentions also go to that
+  model first, which may belong to another service than your main model. See
+  [With --triage-model](#with---triage-model).
 - Nothing is sent when your project already passes.
 - You can see the exact text first with `bugzero rescue --print-prompt`, and keep `hunt` fully offline with
   `bugzero hunt --no-ai-report`.
@@ -50,6 +53,21 @@ Each attempt sends one prompt containing:
 After the run, one more call writes `bugzero-report.md`. It contains the root cause, the explanation, the
 search and replace text of the patches (when the fix worked), or the unresolved error output, shortened to about
 20,000 characters (when it did not).
+
+## With --triage-model
+
+`bugzero rescue --triage-model <model>`, or `"triageModel"` in `.bugzerorc`, adds one small request before each
+attempt. It is **off unless you turn it on**. The cheaper model is sent the error output (shortened to about 8,000
+characters) and the **names** of the files the errors mention, up to 60 of them, and answers with the ones the main
+model should be shown. It never sees the contents of any file, and secret files and the files BugZero keeps from
+the model are not named to it. The main prompt then holds only the files it chose.
+
+- **It can be a different service.** The model is routed like your main model, so `gemini-2.5-flash` goes to Google,
+  `gpt-4o-mini` to OpenAI, `claude-haiku-5-5` to Anthropic, `ollama/...` to your own Ollama and any other name
+  through OpenRouter. Your error output goes to whichever service you name, with that service's key.
+- It is asked only when there are 3 or more files to choose among, and not by `--print-prompt`, which sends nothing.
+- If the request fails or its answer is unusable, every file is shown as usual.
+- The log says which model was asked and which files it chose.
 
 ## With --tools
 

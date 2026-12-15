@@ -145,6 +145,26 @@ describe("createProvider", () => {
     expect(openrouter.invoke).toHaveBeenCalled();
   });
 
+  it("routes by the model a request names, whatever .bugzerorc says, passing that model on", async () => {
+    fs.writeFileSync(path.join(dir, ".bugzerorc"), JSON.stringify({ model: "claude-opus-5-5" }));
+    const { provider, anthropic, gemini } = fakes();
+
+    const result = await provider.invoke("pick", { cwd: dir, model: "gemini-2.5-flash", maxTokens: 300 });
+
+    expect(result.content).toBe("from gemini");
+    expect(gemini.invoke).toHaveBeenCalledWith("pick", { cwd: dir, model: "gemini-2.5-flash", maxTokens: 300 });
+    expect(anthropic.invoke).not.toHaveBeenCalled();
+  });
+
+  it("ignores a blank model on a request and uses the project's", async () => {
+    fs.writeFileSync(path.join(dir, ".bugzerorc"), JSON.stringify({ model: "claude-opus-5-5" }));
+    const { provider, anthropic } = fakes();
+
+    await provider.invoke("fix", { cwd: dir, model: "" });
+
+    expect(anthropic.invoke).toHaveBeenCalled();
+  });
+
   it("chooses again for each request, so a model changed between attempts is followed", async () => {
     const { provider, anthropic, openrouter } = fakes();
 

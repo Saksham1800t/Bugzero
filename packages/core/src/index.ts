@@ -9,6 +9,7 @@ export {
   resolvePatience,
   resolveTimeoutMs,
   resolveTools,
+  resolveTriageModel,
   DEFAULT_MAX_ATTEMPTS,
   DEFAULT_MAX_TOOL_REQUESTS,
   DEFAULT_PATIENCE,

@@ -302,6 +302,8 @@ The whole proposed fix is shown at once, because a fix that spans several files 
 
 **Letting the model look further.** With `rescue --tools` (or `"tools": true` in `.bugzerorc`), the model may ask to read files, or to search the project for a piece of text, before it proposes a fix. **This sends more of your code to the model**, and each request is another AI call that costs tokens, so it is off by default. Each attempt allows up to 3 requests (`--max-tool-requests`, or `maxToolRequests`, from 1 to 20). One request reads at most 5 files, up to 20,000 characters of each and 60,000 in total, with line ranges for longer files. A search matches plain text, ignoring case, and returns up to 50 lines, at most 10 from one file. Secrets, files listed in `protect`, `.git`, `node_modules`, `build` and `dist` folders, BugZero's backups and anything outside the project are never read or searched. Each request is logged with what is sent for it, and counts against `--max-tokens`. `--no-tools` turns it off for one run.
 
+**Picking files with a cheaper model.** With `rescue --triage-model <model>` (or `"triageModel"` in `.bugzerorc`), BugZero first asks that model which of the files the errors mention the main model needs, and shows the main model only those. It is off by default, and it helps most when errors mention many or large files. The cheaper model is sent the error output and the **names** of those files, never their contents, and secret files are not even named to it. Name any model BugZero already understands, such as `gemini-2.5-flash`, `gpt-4o-mini`, `claude-haiku-5-5` or `ollama/llama3.2`; it may belong to a different service than your main model, so that service gets your error output too. It is asked once per attempt, only when there are 3 or more files to choose among, for a reply of at most 500 tokens, and its tokens count against `--max-tokens`. If it cannot be reached, its reply names none of the files, or the token budget has no room for it, every file is shown as usual and BugZero says so. A file it leaves out can still be read with `--tools`. `--print-prompt` does not call it, so the prompt it prints shows every file.
+
 <details>
 <summary><strong>Options for <code>rescue</code></strong></summary>
 
@@ -314,6 +316,7 @@ The whole proposed fix is shown at once, because a fix that spans several files 
 | `--max-tokens <n>` | | none | Limit the AI tokens the run may use, the report included. `0` means no limit |
 | `--tools` | | off | Let the model ask to read and search project files before proposing a fix. Sends more of your code. `--no-tools` overrides `.bugzerorc` |
 | `--max-tool-requests <n>` | | `3` | With tools, the most such requests per attempt, 1 to 20 |
+| `--triage-model <model>` | | off | Let a cheaper model pick which files the main model is shown. It is sent the errors and file names, not file contents |
 | `--no-focus-tests` | | off | Always run the full build, lint and tests, instead of re-running only the failing test files between attempts |
 | `--dry-run` | | `false` | Analyze only — no files will be written |
 | `--approve` | | `false` | Show each proposed fix as a diff and ask before writing it. Needs an interactive terminal |
@@ -411,6 +414,7 @@ BugZero reads a `.bugzerorc` JSON file in your target project directory to pick 
 | `maxTokens` | The most AI tokens a `rescue` run may use, the report included. Not set or `0` means no limit. `--max-tokens` overrides it. |
 | `tools` | Set to `true` to let the model ask to read and search project files during `rescue`, which sends more of your code. Default `false`. `--tools` and `--no-tools` override it. |
 | `maxToolRequests` | With tools, the most requests per fix attempt, from 1 to 20. Default 3. `--max-tool-requests` overrides it. |
+| `triageModel` | A cheaper model that picks which files the main model is shown during `rescue`, such as `gemini-2.5-flash`. Not set means every file is shown. `--triage-model` overrides it. |
 | `commands` | Your own build, lint and test commands (see [Your own commands](#your-own-commands)). |
 
 Patterns are relative to the project and ignore case. `*` matches within a folder, `**` matches across folders, `?` matches one character, and a trailing `/` means a folder and everything in it. A pattern with no `/` matches that name at any depth, so `.env.*` also covers `apps/web/.env.local`; a pattern with a `/` is anchored to the project root. All keys are optional.

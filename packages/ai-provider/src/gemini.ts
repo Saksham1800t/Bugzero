@@ -1,5 +1,5 @@
 import axios from "axios";
-import { resolveModel } from "./model";
+import { modelFor } from "./model";
 import { getGeminiErrorHints } from "./gemini-errors";
 import { AIProvider, InvokeOptions, InvokeResult } from "./provider";
 
@@ -25,7 +25,7 @@ export class GeminiProvider implements AIProvider {
   constructor(private readonly options: GeminiProviderOptions = {}) {}
 
   async invoke(prompt: string, options?: InvokeOptions): Promise<InvokeResult> {
-    const model = resolveModel(options?.cwd);
+    const model = modelFor(options);
 
     const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
     if (!apiKey) {

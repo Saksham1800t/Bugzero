@@ -17,6 +17,8 @@ export interface BugZeroConfig {
   tools?: boolean;
   /** With `tools`, the most such requests in each fix attempt (1 to 20, default 3). */
   maxToolRequests?: number;
+  /** A cheaper model that picks which files the main model is shown during `rescue` (not set means every file is shown). */
+  triageModel?: string;
   /** The project's own build, lint and test commands; false skips a step. Unlisted steps run package.json scripts. */
   commands?: { build?: string | false; lint?: string | false; test?: string | false };
 }

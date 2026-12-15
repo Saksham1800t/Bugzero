@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { getAnthropicErrorHints } from "./anthropic-errors";
-import { resolveModel } from "./model";
+import { modelFor } from "./model";
 import { AIProvider, InvokeOptions, InvokeResult } from "./provider";
 
 /** The longest reply asked for when the run sets no limit. Replies are streamed, so a long one cannot time out. */
@@ -25,7 +25,7 @@ export class AnthropicProvider implements AIProvider {
   constructor(private readonly settings: AnthropicProviderOptions = {}) {}
 
   async invoke(prompt: string, options?: InvokeOptions): Promise<InvokeResult> {
-    const model = resolveModel(options?.cwd);
+    const model = modelFor(options);
 
     // The address is always given, so that nothing but the real environment can change it. A project's .env
     // cannot set ANTHROPIC_BASE_URL (see loadProjectEnv), and a profile file cannot either.

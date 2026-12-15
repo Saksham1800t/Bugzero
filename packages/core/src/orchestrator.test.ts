@@ -706,6 +706,79 @@ describe("rescue with tools", () => {
   });
 });
 
+describe("rescue with a triage model", () => {
+  let projectDir: string;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    projectDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-triage-option-test-"));
+    fs.writeFileSync(path.join(projectDir, "package.json"), JSON.stringify({ name: "demo" }));
+    mockRunValidationPipeline.mockResolvedValue({ success: false, step: "build", output: "error: broken" });
+    mockRunRepairWorkflow.mockResolvedValue({ success: true, attempts: 1, logs: "", promptTokens: 0, completionTokens: 0 });
+    mockInvoke.mockResolvedValue({ content: "AI REPORT", model: "m" });
+    mockPreviewAnalysisPrompt.mockReturnValue("PROMPT");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(projectDir, { recursive: true, force: true });
+  });
+
+  const configure = (config: object) => fs.writeFileSync(path.join(projectDir, ".bugzerorc"), JSON.stringify(config));
+  const logged = () => vi.mocked(console.log).mock.calls.flat().join("\n");
+  const repairInput = () => mockRunRepairWorkflow.mock.calls[0][0];
+
+  it("is off by default", async () => {
+    await orchestrateAndFix({ cwd: projectDir });
+
+    expect(repairInput().triageModel).toBeUndefined();
+    expect(logged()).not.toContain("Triage");
+  });
+
+  it("is passed to the repair when named, and announced with what it is sent", async () => {
+    await orchestrateAndFix({ cwd: projectDir, triageModel: "gemini-2.5-flash" });
+
+    expect(repairInput().triageModel).toBe("gemini-2.5-flash");
+    expect(logged()).toContain("Triage on: gemini-2.5-flash");
+    expect(logged()).toContain("the names of the files");
+  });
+
+  it("can be set in .bugzerorc, and the flag wins", async () => {
+    configure({ triageModel: "gpt-4o-mini" });
+
+    await orchestrateAndFix({ cwd: projectDir });
+    expect(repairInput().triageModel).toBe("gpt-4o-mini");
+
+    mockRunRepairWorkflow.mockClear();
+    await orchestrateAndFix({ cwd: projectDir, triageModel: "ollama/llama3.2" });
+    expect(repairInput().triageModel).toBe("ollama/llama3.2");
+  });
+
+  it("rejects a bad setting before running anything", async () => {
+    configure({ triageModel: 5 });
+
+    await expect(orchestrateAndFix({ cwd: projectDir })).rejects.toThrow("triageModel in .bugzerorc must be a model name");
+    expect(mockRunValidationPipeline).not.toHaveBeenCalled();
+  });
+
+  it("is not used by --print-prompt, which says so and shows every file", async () => {
+    await orchestrateAndFix({ cwd: projectDir, printPrompt: true, triageModel: "gemini-2.5-flash" });
+
+    expect(mockRunRepairWorkflow).not.toHaveBeenCalled();
+    expect(mockInvoke).not.toHaveBeenCalled();
+    expect(logged()).toContain("--print-prompt calls no model");
+    expect(mockPreviewAnalysisPrompt).toHaveBeenCalledWith(projectDir, "error: broken", { toolRequests: 0 });
+  });
+
+  it("is not used by a dry run, which proposes no fix", async () => {
+    await orchestrateAndFix({ cwd: projectDir, dryRun: true, triageModel: "gemini-2.5-flash" });
+
+    expect(mockRunRepairWorkflow).not.toHaveBeenCalled();
+    expect(logged()).not.toContain("Triage on");
+  });
+});
+
 describe("custom commands", () => {
   let projectDir: string;
   const passed = { success: true, output: "" };

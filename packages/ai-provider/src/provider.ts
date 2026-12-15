@@ -13,6 +13,8 @@ export interface InvokeResult {
 export interface InvokeOptions {
   /** The project whose `.bugzerorc` picks the model */
   cwd?: string;
+  /** Use this model for this request instead of the one in `.bugzerorc` */
+  model?: string;
   /** The longest reply to ask for, in tokens (default: whatever the model allows) */
   maxTokens?: number;
 }

@@ -1,6 +1,6 @@
 import { AnthropicProvider } from "./anthropic";
 import { GeminiProvider } from "./gemini";
-import { resolveModel } from "./model";
+import { modelFor } from "./model";
 import { OllamaProvider, OLLAMA_PREFIX } from "./ollama";
 import { OpenAIProvider } from "./openai";
 import { OpenRouterProvider } from "./openrouter";
@@ -48,7 +48,7 @@ export function createProvider(providers: Providers = {}): AIProvider {
 
   return {
     invoke(prompt: string, options?: InvokeOptions): Promise<InvokeResult> {
-      const service = providerFor(resolveModel(options?.cwd));
+      const service = providerFor(modelFor(options));
       if (service === "anthropic") {
         anthropic ??= new AnthropicProvider();
         return anthropic.invoke(prompt, options);

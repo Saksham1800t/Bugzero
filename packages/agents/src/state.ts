@@ -144,6 +144,11 @@ export const GraphState = Annotation.Root({
     reducer: (_, value) => value ?? 3,
     default: () => 3,
   }),
+  /** A cheaper model that picks which files the main model is shown (undefined = every file is shown) */
+  triageModel: Annotation<string | undefined>({
+    reducer: (_, value) => value,
+    default: () => undefined,
+  }),
   /** The project's own build, lint and test commands (undefined = its package.json scripts) */
   commands: Annotation<StepCommands | undefined>({
     reducer: (_, value) => value,
