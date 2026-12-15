@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.77] - 2026-12-15
+
 ### Added
 
 - **Pick files with a cheaper model.** `bugzero rescue --triage-model <model>`, or `"triageModel"` in `.bugzerorc`,
