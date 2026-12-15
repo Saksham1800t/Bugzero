@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.76] - 2026-12-15
+
 ### Added
 
 - **Run a model locally with Ollama.** Set `"model": "ollama/<name>"`, such as `ollama/qwen2.5-coder:7b`, in
