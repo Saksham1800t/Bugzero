@@ -32,9 +32,9 @@ export interface ProviderUnderTest {
   name: string;
   /** A model name that routes to this provider */
   model: string;
-  /** The environment variable the key is read from */
-  keyName: string;
-  /** Starts the fake service and a provider pointed at it, with credentials set unless told otherwise */
+  /** The environment variable the key is read from. Left out for a service that needs no key. */
+  keyName?: string;
+  /** Starts the fake service and a provider pointed at it, with credentials set unless told otherwise (ignored when there is no key) */
   start(respond: (index: number) => ContractReply, options?: { credentials?: boolean }): Promise<RunningFake>;
 }
 
@@ -70,13 +70,14 @@ export function describeProviderContract(subject: ProviderUnderTest): void {
       expect(result.model).toBe(subject.model);
     });
 
-    it("sends the prompt as the one user message, to the model in .bugzerorc, with the key", async () => {
+    it("sends the prompt as the one user message, to the model in .bugzerorc, with the key if there is one", async () => {
       const fake = await start();
 
       await fake.provider.invoke("fix this", { cwd: dir });
 
       expect(fake.requests()).toHaveLength(1);
-      expect(fake.requests()[0]).toMatchObject({ model: subject.model, prompt: "fix this", authorization: "Bearer test-key" });
+      expect(fake.requests()[0]).toMatchObject({ model: subject.model, prompt: "fix this" });
+      expect(fake.requests()[0].authorization).toBe(subject.keyName ? "Bearer test-key" : undefined);
     });
 
     it("reports prompt, completion and total tokens", async () => {
@@ -113,7 +114,7 @@ export function describeProviderContract(subject: ProviderUnderTest): void {
       expect(result.truncated).toBe(true);
     });
 
-    it("stops with a message that names the key, and sends nothing, when there is no key", async () => {
+    it.skipIf(!subject.keyName)("stops with a message that names the key, and sends nothing, when there is no key", async () => {
       const fake = await start(undefined, { credentials: false });
 
       await expect(fake.provider.invoke("fix this", { cwd: dir })).rejects.toThrow(/Missing/);
@@ -122,13 +123,13 @@ export function describeProviderContract(subject: ProviderUnderTest): void {
       expect(printed()).toContain(subject.keyName);
     });
 
-    it("reports a failure with the service's own message and the name of the key", async () => {
+    it("reports a failure with the service's own message, and names the key if there is one", async () => {
       const fake = await start(() => ({ kind: "error", status: 401, message: "that key is wrong" }));
 
       await expect(fake.provider.invoke("fix this", { cwd: dir })).rejects.toThrow(/API failed: that key is wrong/);
 
       expect(printed()).toContain("that key is wrong");
-      expect(printed()).toContain(subject.keyName);
+      if (subject.keyName) expect(printed()).toContain(subject.keyName);
     });
   });
 }

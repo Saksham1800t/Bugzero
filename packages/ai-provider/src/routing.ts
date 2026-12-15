@@ -1,11 +1,12 @@
 import { AnthropicProvider } from "./anthropic";
 import { GeminiProvider } from "./gemini";
 import { resolveModel } from "./model";
+import { OllamaProvider, OLLAMA_PREFIX } from "./ollama";
 import { OpenAIProvider } from "./openai";
 import { OpenRouterProvider } from "./openrouter";
 import type { AIProvider, InvokeOptions, InvokeResult } from "./provider";
 
-export type ProviderName = "anthropic" | "gemini" | "openai" | "openrouter";
+export type ProviderName = "anthropic" | "gemini" | "ollama" | "openai" | "openrouter";
 
 /** OpenAI's own names: gpt-4o, gpt-5.5, chatgpt-4o-latest, and the o-series (o1, o3-mini, o4-mini). */
 const OPENAI_MODEL = /^(?:gpt-|chatgpt-|o\d)/;
@@ -15,9 +16,11 @@ const OPENAI_MODEL = /^(?:gpt-|chatgpt-|o\d)/;
  * the makers' own names have none ("claude-opus-5-5", "gpt-4o", "gemini-2.5-flash"), so such a model written
  * without a slash goes straight to its maker, and "anthropic/claude-opus-5-5", "openai/gpt-4o" or
  * "google/gemini-2.5-flash" stays on OpenRouter.
- * Everything else is OpenRouter's.
+ * A model run by Ollama on your own machine is named "ollama/<name>": that prefix is the one slash name that is
+ * not OpenRouter's. Everything else is OpenRouter's.
  */
 export function providerFor(model: string): ProviderName {
+  if (model.startsWith(OLLAMA_PREFIX)) return "ollama";
   if (model.includes("/")) return "openrouter";
   if (model.startsWith("claude-")) return "anthropic";
   if (model.startsWith("gemini-")) return "gemini";
@@ -27,6 +30,7 @@ export function providerFor(model: string): ProviderName {
 export interface Providers {
   anthropic?: AIProvider;
   gemini?: AIProvider;
+  ollama?: AIProvider;
   openai?: AIProvider;
   openrouter?: AIProvider;
 }
@@ -38,6 +42,7 @@ export interface Providers {
 export function createProvider(providers: Providers = {}): AIProvider {
   let anthropic = providers.anthropic;
   let gemini = providers.gemini;
+  let ollama = providers.ollama;
   let openai = providers.openai;
   let openrouter = providers.openrouter;
 
@@ -51,6 +56,10 @@ export function createProvider(providers: Providers = {}): AIProvider {
       if (service === "gemini") {
         gemini ??= new GeminiProvider();
         return gemini.invoke(prompt, options);
+      }
+      if (service === "ollama") {
+        ollama ??= new OllamaProvider();
+        return ollama.invoke(prompt, options);
       }
       if (service === "openai") {
         openai ??= new OpenAIProvider();

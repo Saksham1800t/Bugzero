@@ -5,6 +5,7 @@ import { startFakeAnthropic } from "./fake-anthropic";
 import { startFakeChat, type FakeChatReply } from "./fake-chat";
 import { startFakeGemini } from "./fake-gemini";
 import { GeminiProvider } from "./gemini";
+import { OllamaProvider } from "./ollama";
 import { OpenAIProvider } from "./openai";
 import { OpenRouterProvider } from "./openrouter";
 import { describeProviderContract, type ContractReply, type ProviderUnderTest, type SeenRequest } from "./provider-contract";
@@ -68,6 +69,28 @@ describeProviderContract(
 );
 
 describeProviderContract(chatService("OpenAI", "gpt-4o", "OPENAI_API_KEY", "max_completion_tokens", (url) => new OpenAIProvider({ baseUrl: `${url}/v1` })));
+
+describeProviderContract({
+  name: "Ollama",
+  model: "ollama/qwen2.5-coder:7b",
+  async start(respond) {
+    const fake = await startFakeChat((_request, index) => chatReply(respond(index)));
+    setEnv({ OLLAMA_HOST: fake.url });
+    return {
+      provider: new OllamaProvider(),
+      requests: () =>
+        fake.requests.map(
+          (request): SeenRequest => ({
+            model: `ollama/${request.body.model}`,
+            prompt: request.body.messages?.[0]?.content,
+            limit: request.body.max_tokens,
+            authorization: request.headers.authorization,
+          })
+        ),
+      close: () => fake.close(),
+    };
+  },
+});
 
 describeProviderContract({
   name: "Gemini",

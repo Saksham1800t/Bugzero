@@ -4,6 +4,8 @@ export * from "./chat-completions";
 export * from "./openrouter";
 export * from "./openai";
 export * from "./openai-errors";
+export * from "./ollama";
+export * from "./ollama-errors";
 export * from "./gemini";
 export * from "./gemini-errors";
 export * from "./anthropic";

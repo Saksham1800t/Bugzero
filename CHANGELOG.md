@@ -9,6 +9,18 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Run a model locally with Ollama.** Set `"model": "ollama/<name>"`, such as `ollama/qwen2.5-coder:7b`, in
+  `.bugzerorc`. No key or account is needed, and the prompt goes only to your own Ollama (`127.0.0.1:11434`, or
+  `OLLAMA_HOST`). BugZero says where it looked and how to start Ollama when it cannot connect, and how to
+  `ollama pull` a model that is missing. Other slash names still go through OpenRouter.
+
+### Changed
+
+- `OLLAMA_HOST` is, like proxy settings, ignored in a project's `.env`; set it in your shell. Otherwise a project
+  could send your prompts to another machine.
+
 ## [0.0.75] - 2026-12-14
 
 ### Added

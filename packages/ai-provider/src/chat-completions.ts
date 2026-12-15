@@ -22,10 +22,12 @@ export interface ChatErrorContext {
 export interface ChatCompletionsConfig {
   /** The service's name, as shown in messages: "OpenRouter" */
   service: string;
-  /** The environment variable holding its key: "OPENROUTER_API_KEY" */
-  keyName: string;
-  /** The address requests are posted to */
-  url: string;
+  /** The environment variable holding its key: "OPENROUTER_API_KEY". Left out for a service that needs none. */
+  keyName?: string;
+  /** The address requests are posted to. A function is called for each request, so it can read the environment then. */
+  url: string | (() => string);
+  /** The model's name as the service knows it, when that differs from the name in .bugzerorc */
+  requestModel?: (model: string) => string;
   /** The field that limits the reply. Newer OpenAI models reject max_tokens. */
   lengthField: "max_tokens" | "max_completion_tokens";
   /** Lines to add to the message about a missing key (such as how to use another service) */
@@ -43,11 +45,13 @@ export class ChatCompletionsProvider implements AIProvider {
   constructor(protected readonly config: ChatCompletionsConfig) {}
 
   async invoke(prompt: string, options?: InvokeOptions): Promise<InvokeResult> {
-    const { service, keyName, url, lengthField } = this.config;
+    const { service, keyName, lengthField } = this.config;
     const model = resolveModel(options?.cwd);
+    const url = typeof this.config.url === "function" ? this.config.url() : this.config.url;
+    const sentModel = this.config.requestModel ? this.config.requestModel(model) : model;
 
-    const apiKey = process.env[keyName];
-    if (!apiKey) {
+    const apiKey = keyName ? process.env[keyName] : undefined;
+    if (keyName && !apiKey) {
       const example = `your_${service.toLowerCase()}_api_key_here`;
       console.error(`\n❌ [BugZero] Error: ${keyName} environment variable is not set.`);
       console.error(`👉 Please configure it using one of the following methods:`);
@@ -64,7 +68,7 @@ export class ChatCompletionsProvider implements AIProvider {
       const response = await axios.post(
         url,
         {
-          model: model,
+          model: sentModel,
           messages: [
             {
               role: "user",
@@ -75,7 +79,7 @@ export class ChatCompletionsProvider implements AIProvider {
         },
         {
           headers: {
-            Authorization: `Bearer ${apiKey}`,
+            ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
             "Content-Type": "application/json",
           },
         }
@@ -109,7 +113,7 @@ export class ChatCompletionsProvider implements AIProvider {
         code: stringOrUndefined(error.response?.data?.error?.code),
         type: stringOrUndefined(error.response?.data?.error?.type),
         message: msg,
-        model,
+        model: sentModel,
         connection: Boolean(error.isAxiosError) && error.response === undefined,
       });
       for (const line of hints) console.error(line);

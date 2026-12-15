@@ -151290,13 +151290,17 @@ var require_dist11 = __commonJS({
       ChatCompletionsProvider: () => ChatCompletionsProvider,
       DEFAULT_MODEL: () => DEFAULT_MODEL,
       GeminiProvider: () => GeminiProvider,
+      OLLAMA_PREFIX: () => OLLAMA_PREFIX,
+      OllamaProvider: () => OllamaProvider,
       OpenAIProvider: () => OpenAIProvider,
       OpenRouterProvider: () => OpenRouterProvider,
       createProvider: () => createProvider,
       getAnthropicErrorHints: () => getAnthropicErrorHints,
       getErrorHints: () => getErrorHints,
       getGeminiErrorHints: () => getGeminiErrorHints,
+      getOllamaErrorHints: () => getOllamaErrorHints,
       getOpenAIErrorHints: () => getOpenAIErrorHints,
+      ollamaAddress: () => ollamaAddress,
       providerFor: () => providerFor,
       resolveModel: () => resolveModel
     });
@@ -151322,10 +151326,12 @@ var require_dist11 = __commonJS({
       }
       config;
       async invoke(prompt, options) {
-        const { service, keyName, url, lengthField } = this.config;
+        const { service, keyName, lengthField } = this.config;
         const model = resolveModel(options?.cwd);
-        const apiKey = process.env[keyName];
-        if (!apiKey) {
+        const url = typeof this.config.url === "function" ? this.config.url() : this.config.url;
+        const sentModel = this.config.requestModel ? this.config.requestModel(model) : model;
+        const apiKey = keyName ? process.env[keyName] : void 0;
+        if (keyName && !apiKey) {
           const example = `your_${service.toLowerCase()}_api_key_here`;
           console.error(`
 \u274C [BugZero] Error: ${keyName} environment variable is not set.`);
@@ -151342,7 +151348,7 @@ var require_dist11 = __commonJS({
           const response = await import_axios.default.post(
             url,
             {
-              model,
+              model: sentModel,
               messages: [
                 {
                   role: "user",
@@ -151353,7 +151359,7 @@ var require_dist11 = __commonJS({
             },
             {
               headers: {
-                Authorization: `Bearer ${apiKey}`,
+                ...apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
                 "Content-Type": "application/json"
               }
             }
@@ -151385,7 +151391,7 @@ var require_dist11 = __commonJS({
             code: stringOrUndefined(error.response?.data?.error?.code),
             type: stringOrUndefined(error.response?.data?.error?.type),
             message: msg,
-            model,
+            model: sentModel,
             connection: Boolean(error.isAxiosError) && error.response === void 0
           });
           for (const line of hints) console.error(line);
@@ -151539,11 +151545,76 @@ var require_dist11 = __commonJS({
         });
       }
     };
+    var MEMORY_PATTERN = /more system memory|out of memory|not enough memory|insufficient memory/i;
+    var CONTEXT_PATTERN3 = /context (?:length|window)|num_ctx|too long|truncat/i;
+    var NOT_FOUND_PATTERN = /model.{0,80}not found|try pulling/i;
+    function getOllamaErrorHints({ status, message, model, connection }, address) {
+      if (connection) {
+        return [
+          `\u{1F449} Could not reach Ollama at ${address}. Is it running? Start it with "ollama serve", or open the Ollama app.`,
+          "   If it runs elsewhere, set OLLAMA_HOST in your shell (a project's .env cannot set it)."
+        ];
+      }
+      if (status === 404 || NOT_FOUND_PATTERN.test(message)) {
+        return [`\u{1F449} Ollama does not have the model "${model}". Download it with: ollama pull ${model}`];
+      }
+      if (MEMORY_PATTERN.test(message)) {
+        return [`\u{1F449} "${model}" needs more memory than this machine has free.`, "   Close other programs, or choose a smaller model (a smaller size or a more compressed build)."];
+      }
+      if (CONTEXT_PATTERN3.test(message)) {
+        return [
+          `\u{1F449} The prompt was too long for "${model}"'s context.`,
+          "   Raise Ollama's context length (the OLLAMA_CONTEXT_LENGTH setting, or num_ctx in a Modelfile), or try a smaller failing scope."
+        ];
+      }
+      if (status !== void 0 && status >= 500) {
+        return ["\u{1F449} Ollama failed while answering. Its logs say why (often a model that does not fit in memory)."];
+      }
+      return [];
+    }
+    var DEFAULT_ADDRESS = "http://127.0.0.1:11434";
+    var DEFAULT_PORT = "11434";
+    var OLLAMA_PREFIX = "ollama/";
+    function ollamaAddress(host = process.env.OLLAMA_HOST) {
+      const raw = host?.trim();
+      if (!raw) return DEFAULT_ADDRESS;
+      const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw);
+      let url;
+      try {
+        url = new URL(hasScheme ? raw : `http://${raw.startsWith(":") ? "127.0.0.1" : ""}${raw}`);
+      } catch {
+        throw new Error(`OLLAMA_HOST is not an address BugZero can use: "${raw}". Use something like 127.0.0.1:11434.`);
+      }
+      if (!url.hostname || url.protocol !== "http:" && url.protocol !== "https:") {
+        throw new Error(`OLLAMA_HOST is not an address BugZero can use: "${raw}". Use something like 127.0.0.1:11434.`);
+      }
+      if (url.hostname === "0.0.0.0" || url.hostname === "[::]") url.hostname = "127.0.0.1";
+      if (!hasScheme && !url.port) url.port = DEFAULT_PORT;
+      return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+    }
+    var OllamaProvider = class extends ChatCompletionsProvider {
+      constructor() {
+        super({
+          service: "Ollama",
+          url: () => `${ollamaAddress()}/v1/chat/completions`,
+          requestModel: (model) => model.startsWith(OLLAMA_PREFIX) ? model.slice(OLLAMA_PREFIX.length) : model,
+          lengthField: "max_tokens",
+          hints: (context2) => getOllamaErrorHints(context2, safeAddress())
+        });
+      }
+    };
+    function safeAddress() {
+      try {
+        return ollamaAddress();
+      } catch {
+        return process.env.OLLAMA_HOST ?? DEFAULT_ADDRESS;
+      }
+    }
     var import_axios2 = __toESM2(require_axios());
     var KEY_PATTERN = /API key not valid|API_KEY_INVALID|key is missing, invalid, or expired|API key expired/i;
     var LEAKED_PATTERN = /leaked/i;
     var MODEL_PATTERN3 = /models\/\S+ is not found|is not found for API version|model.{0,60}not found/i;
-    var CONTEXT_PATTERN3 = /input token count|maximum number of tokens|exceeds the (?:maximum|token)|context (?:length|window)|too many tokens/i;
+    var CONTEXT_PATTERN4 = /input token count|maximum number of tokens|exceeds the (?:maximum|token)|context (?:length|window)|too many tokens/i;
     var PRECONDITION_PATTERN = /location is not supported|FAILED_PRECONDITION|billing/i;
     var REPLY_LIMIT_PATTERN2 = /max_output_tokens|maxOutputTokens/i;
     function getGeminiErrorHints({ status, code, message, model, connection }) {
@@ -151579,7 +151650,7 @@ var require_dist11 = __commonJS({
       if (status === 404 || code === "model_not_found" || MODEL_PATTERN3.test(message)) {
         return [`\u{1F449} The model "${model}" was not found. Check the spelling in .bugzerorc, and that your key can use it.`];
       }
-      if (CONTEXT_PATTERN3.test(message)) {
+      if (CONTEXT_PATTERN4.test(message)) {
         return [
           `\u{1F449} The prompt was too large for "${model}".`,
           "   Try again on a smaller failing scope, or choose a model with a larger context window."
@@ -151695,7 +151766,7 @@ var require_dist11 = __commonJS({
     }
     var import_sdk = __toESM2(require_sdk());
     var CREDITS_PATTERN2 = /credit balance|purchase credits|plans & billing/i;
-    var CONTEXT_PATTERN4 = /prompt is too long|too many tokens|exceed(?:s|ed)? (?:the )?context|context (?:window|limit|length)/i;
+    var CONTEXT_PATTERN5 = /prompt is too long|too many tokens|exceed(?:s|ed)? (?:the )?context|context (?:window|limit|length)/i;
     var OUTPUT_LIMIT_PATTERN = /max_tokens/i;
     function getAnthropicErrorHints({ status, message, model, connection }) {
       if (connection) {
@@ -151727,7 +151798,7 @@ var require_dist11 = __commonJS({
           '   Anthropic model IDs have no date on the end, for example "claude-opus-5-5".'
         ];
       }
-      if (status === 413 || CONTEXT_PATTERN4.test(message)) {
+      if (status === 413 || CONTEXT_PATTERN5.test(message)) {
         return [
           `\u{1F449} The prompt was too large for "${model}".`,
           "   Try again on a smaller failing scope, or choose a model with a larger context window."
@@ -151821,6 +151892,7 @@ var require_dist11 = __commonJS({
     };
     var OPENAI_MODEL = /^(?:gpt-|chatgpt-|o\d)/;
     function providerFor(model) {
+      if (model.startsWith(OLLAMA_PREFIX)) return "ollama";
       if (model.includes("/")) return "openrouter";
       if (model.startsWith("claude-")) return "anthropic";
       if (model.startsWith("gemini-")) return "gemini";
@@ -151829,6 +151901,7 @@ var require_dist11 = __commonJS({
     function createProvider(providers = {}) {
       let anthropic = providers.anthropic;
       let gemini = providers.gemini;
+      let ollama = providers.ollama;
       let openai = providers.openai;
       let openrouter = providers.openrouter;
       return {
@@ -151841,6 +151914,10 @@ var require_dist11 = __commonJS({
           if (service === "gemini") {
             gemini ??= new GeminiProvider();
             return gemini.invoke(prompt, options);
+          }
+          if (service === "ollama") {
+            ollama ??= new OllamaProvider();
+            return ollama.invoke(prompt, options);
           }
           if (service === "openai") {
             openai ??= new OpenAIProvider();
@@ -152526,7 +152603,7 @@ var require_dist13 = __commonJS({
         dir = parent;
       }
     }
-    var NETWORK_SETTINGS = /^(?:(?:npm_config_)?(?:(?:https?|all|no)_)?proxy|node_use_env_proxy|node_tls_reject_unauthorized|node_extra_ca_certs|anthropic_base_url|openai_base_url|openai_api_base|gemini_base_url|google_gemini_base_url)$/i;
+    var NETWORK_SETTINGS = /^(?:(?:npm_config_)?(?:(?:https?|all|no)_)?proxy|node_use_env_proxy|node_tls_reject_unauthorized|node_extra_ca_certs|anthropic_base_url|openai_base_url|openai_api_base|gemini_base_url|google_gemini_base_url|ollama_host)$/i;
     var reportedAsIgnored = /* @__PURE__ */ new Set();
     function reportIgnored(envPath, name) {
       const id = `${envPath}

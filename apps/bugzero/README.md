@@ -95,7 +95,7 @@ bugzero rescue
 - **Autonomous repair loop.** `bugzero rescue` runs your build, lint, and tests. When something fails, it sends the error output — along with the relevant source files and directory listings as context — to an LLM, applies the fix the model proposes, and re-runs validation. It repeats, feeding any patch failures back to the model, until everything passes or the attempt limit is reached (3 by default; change it with `--max-attempts`, which accepts any whole number of 1 or more). The loop is a stateful LangGraph graph: analyze, patch, verify.
 - **Multi-file patches.** One fix can edit several files at once — for example, a renamed export plus every file that imports it. All patches in an attempt are applied as a single atomic unit: if any one of them fails to apply, every file touched in that attempt is restored to its original content, so you never end up with a half-applied fix.
 - **Fuzzy patch matching.** LLMs rarely reproduce code byte-for-byte, so BugZero locates each patch in three tiers: an exact match first, then a whitespace-normalized line match (tolerates indentation and spacing drift), then a similarity-scored match (average per-line similarity of at least 85%). If two locations look equally plausible, it refuses to guess and reports a failed patch instead of risking an edit in the wrong place.
-- **Multi-model support.** Works with any model available on OpenRouter — DeepSeek, Claude, Gemini, GPT-4o, Llama, and more. Choose one interactively with `bugzero vibe`; the choice is saved per project in `.bugzerorc`. Claude, OpenAI and Gemini models can also be called directly through their makers' own APIs.
+- **Multi-model support.** Works with any model available on OpenRouter — DeepSeek, Claude, Gemini, GPT-4o, Llama, and more. Choose one interactively with `bugzero vibe`; the choice is saved per project in `.bugzerorc`. Claude, OpenAI and Gemini models can also be called directly through their makers' own APIs, and models run by Ollama on your own machine work too.
 
 ### Safety
 
@@ -172,7 +172,7 @@ npm install -g bugzero
 
 ## Setup
 
-BugZero calls AI models through [OpenRouter](https://openrouter.ai) unless you choose a Claude model to call directly (see [Using Anthropic directly](#using-anthropic-directly) and [Using OpenAI directly](#using-openai-directly) and [Using Gemini directly](#using-gemini-directly)), so by default it needs an OpenRouter API key. Set it as an environment variable before running any command.
+BugZero calls AI models through [OpenRouter](https://openrouter.ai) unless you choose a Claude model to call directly (see [Using Anthropic directly](#using-anthropic-directly) and [Using OpenAI directly](#using-openai-directly) [Using Gemini directly](#using-gemini-directly) and [Running a model locally with Ollama](#running-a-model-locally-with-ollama)), so by default it needs an OpenRouter API key. Set it as an environment variable before running any command.
 
 **Linux / macOS:**
 ```bash
@@ -191,7 +191,7 @@ OPENROUTER_API_KEY=your_openrouter_api_key_here
 
 BugZero uses the closest `.env` at or above that folder. A variable already set in your shell always wins over the file, and the target project's `.env` wins over one in the folder you ran the command from.
 
-Settings that decide where requests go are never taken from a `.env` file: proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their npm forms), `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_EXTRA_CA_CERTS`, `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL` (also `OPENAI_API_BASE`) and `GEMINI_BASE_URL` (also `GOOGLE_GEMINI_BASE_URL`). BugZero says when it ignores one. If you need a proxy, your own certificate or an API gateway, set it in your shell or CI.
+Settings that decide where requests go are never taken from a `.env` file: proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their npm forms), `NODE_TLS_REJECT_UNAUTHORIZED`, `NODE_EXTRA_CA_CERTS`, `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL` (also `OPENAI_API_BASE`), `GEMINI_BASE_URL` (also `GOOGLE_GEMINI_BASE_URL`) and `OLLAMA_HOST`. BugZero says when it ignores one. If you need a proxy, your own certificate or an API gateway, set it in your shell or CI.
 
 ### Using Anthropic directly
 
@@ -242,6 +242,22 @@ export GEMINI_API_KEY="your_gemini_api_key_here"
 - **How BugZero chooses.** A model that starts with `gemini-` and has no slash goes straight to Google. A model with a slash, such as `google/gemini-2.5-flash`, still goes through OpenRouter. With no model set, BugZero still uses its OpenRouter default, even if only a Gemini key is present.
 - **The key.** `GEMINI_API_KEY` from your shell or the project's `.env`; `GOOGLE_API_KEY` is used if that is not set. If both are set, `GEMINI_API_KEY` wins. No OpenRouter key is needed. The key travels in a request header, never in the address. Set `GEMINI_BASE_URL` (no path) in your shell if you use an API gateway.
 - BugZero uses Gemini's own `generateContent` method. Replies are limited with `maxOutputTokens`, which counts a model's thinking as well as its answer, so a very small limit can leave nothing for the answer; BugZero treats that as a reply that was cut off. Thinking summaries are not requested, and no thinking or sampling setting is sent, so each model's own defaults apply.
+
+### Running a model locally with Ollama
+
+To keep a run on your own machine, use a model served by [Ollama](https://ollama.com). Name it with an `ollama/` prefix in `.bugzerorc`; no key or account is needed:
+
+```json
+{ "model": "ollama/qwen2.5-coder:7b" }
+```
+
+```bash
+ollama pull qwen2.5-coder:7b
+```
+
+- **How BugZero chooses.** A model that starts with `ollama/` goes to Ollama, with the prefix removed (`qwen2.5-coder:7b` here). Nothing else changes: models with other slash names still go through OpenRouter.
+- **Where Ollama is.** `http://127.0.0.1:11434` unless `OLLAMA_HOST` is set in your shell, in the same forms Ollama accepts (`host:port`, `:port`, or a full address). A project's `.env` cannot set it. If BugZero cannot reach Ollama, it says where it looked and how to start it.
+- **What to expect.** BugZero uses Ollama's OpenAI-compatible endpoint and limits replies with `max_tokens`. That endpoint cannot set the context length for a single request, so the model's own setting applies (Ollama's `OLLAMA_CONTEXT_LENGTH`, or `num_ctx` in a Modelfile), and a prompt longer than it may be cut short by Ollama without an error. Small local models also follow BugZero's instructions less reliably than hosted ones, so start with a larger coding model.
 
 ---
 
@@ -356,7 +372,7 @@ bugzero rescue --json --dry-run | jq -r '.outcome'
 
 ## Privacy
 
-BugZero runs your build, lint and tests on your own machine. The only time your code can leave it is when BugZero asks an AI model for help, through [OpenRouter](https://openrouter.ai), or straight to Anthropic, OpenAI or Google if you choose one of their models without a slash, with your own API key.
+BugZero runs your build, lint and tests on your own machine. The only time your code can leave it is when BugZero asks an AI model for help, through [OpenRouter](https://openrouter.ai), or straight to Anthropic, OpenAI or Google if you choose one of their models without a slash, with your own API key. A model run by Ollama (named `ollama/...`) goes only to your own Ollama.
 
 - **What is sent:** the error output of the failing command and the contents of the project's source files that output mentions (each shortened to a size limit), plus your project folder's path. With `--tools`, also the files and search results the model asks for. Nothing is sent when your project already passes.
 - **What is never sent:** files outside your project, secret files (`.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc`, `.pypirc`), `node_modules`, build output and `.git`. With `--tools`, files you list in `protect` are never read or searched either. BugZero cannot recognise a secret by its content, so a password that your build prints is sent like any other text.
@@ -387,7 +403,7 @@ BugZero reads a `.bugzerorc` JSON file in your target project directory to pick 
 
 | Key | Meaning |
 |---|---|
-| `model` | The model to use. An OpenRouter model such as `deepseek/deepseek-chat` (set it with `bugzero vibe`), a Claude model without a slash, such as `claude-opus-5-5`, to call Anthropic directly, an OpenAI model without a slash, such as `gpt-4o`, to call OpenAI directly, or a Gemini model without a slash, such as `gemini-2.5-flash`, to call Google directly. |
+| `model` | The model to use. An OpenRouter model such as `deepseek/deepseek-chat` (set it with `bugzero vibe`), a Claude model without a slash, such as `claude-opus-5-5`, to call Anthropic directly, an OpenAI model without a slash, such as `gpt-4o`, to call OpenAI directly, or a Gemini model without a slash, such as `gemini-2.5-flash`, to call Google directly, or an `ollama/` model such as `ollama/qwen2.5-coder:7b` to run it on your own machine. |
 | `protect` | Extra files BugZero must never edit, added to the built-in list (see Protected files above). With tools on, the model cannot read or search them either. |
 | `allow` | Files from the built-in list that BugZero may edit and read after all, such as `.env.example`. A `protect` pattern still wins, and `.bugzerorc` is never editable. |
 | `patience` | How many attempts in a row may make no progress before `rescue` stops early. Default 2, `0` turns it off. `--patience` overrides it. |
@@ -530,7 +546,7 @@ pnpm vibe
 | `apps/github-action` | GitHub Action wrapper — runs the repair loop in CI and opens a fix PR |
 | `packages/core` | Orchestrates build and fix flow |
 | `packages/agents` | LangGraph state machine (analyze, patch, verify) |
-| `packages/ai-provider` | OpenRouter, OpenAI, Gemini and Anthropic clients, and the choice between them |
+| `packages/ai-provider` | OpenRouter, OpenAI, Gemini, Anthropic and Ollama clients, and the choice between them |
 | `packages/analyzers` | Runs build/lint/test and parses output |
 | `packages/patcher` | Applies search-and-replace patches — with atomic multi-file support and fuzzy-match fallback |
 | `packages/prompts` | LLM prompt templates |

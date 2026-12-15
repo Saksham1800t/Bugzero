@@ -31,6 +31,14 @@ describe("providerFor", () => {
     expect(providerFor(model)).toBe("openrouter");
   });
 
+  it.each(["ollama/llama3.2", "ollama/qwen2.5-coder:7b", "ollama/library/model:latest"])("sends %s to Ollama on this machine", (model) => {
+    expect(providerFor(model)).toBe("ollama");
+  });
+
+  it.each(["ollama", "ollamafoo/model", "my-ollama/llama3"])("does not take %s for an Ollama model", (model) => {
+    expect(providerFor(model)).toBe("openrouter");
+  });
+
   it.each(["gemini-2.5-flash", "gemini-2.5-pro", "gemini-3.8-flash", "gemini-4-carbon"])("sends %s straight to Gemini", (model) => {
     expect(providerFor(model)).toBe("gemini");
   });
@@ -58,15 +66,17 @@ describe("createProvider", () => {
   function fakes() {
     const anthropic = { invoke: vi.fn(async () => ({ content: "from anthropic", model: "claude-opus-5-5" })) };
     const openai = { invoke: vi.fn(async () => ({ content: "from openai", model: "gpt-4o" })) };
+    const ollama = { invoke: vi.fn(async () => ({ content: "from ollama", model: "ollama/llama3.2" })) };
     const gemini = { invoke: vi.fn(async () => ({ content: "from gemini", model: "gemini-2.5-flash" })) };
     const openrouter = { invoke: vi.fn(async () => ({ content: "from openrouter", model: "deepseek/deepseek-chat" })) };
     const provider = createProvider({
       anthropic: anthropic as AIProvider,
       gemini: gemini as AIProvider,
+      ollama: ollama as AIProvider,
       openai: openai as AIProvider,
       openrouter: openrouter as AIProvider,
     });
-    return { anthropic, gemini, openai, openrouter, provider };
+    return { anthropic, gemini, ollama, openai, openrouter, provider };
   }
 
   it("uses OpenRouter when the project sets no model", async () => {
@@ -100,6 +110,17 @@ describe("createProvider", () => {
     expect(openai.invoke).toHaveBeenCalledWith("fix", { cwd: dir, maxTokens: 900 });
     expect(anthropic.invoke).not.toHaveBeenCalled();
     expect(openrouter.invoke).not.toHaveBeenCalled();
+  });
+
+  it("uses Ollama for an ollama/ model, passing the options on", async () => {
+    fs.writeFileSync(path.join(dir, ".bugzerorc"), JSON.stringify({ model: "ollama/llama3.2" }));
+    const { provider, ollama, anthropic, gemini, openai, openrouter } = fakes();
+
+    const result = await provider.invoke("fix", { cwd: dir, maxTokens: 900 });
+
+    expect(result.content).toBe("from ollama");
+    expect(ollama.invoke).toHaveBeenCalledWith("fix", { cwd: dir, maxTokens: 900 });
+    for (const other of [anthropic, gemini, openai, openrouter]) expect(other.invoke).not.toHaveBeenCalled();
   });
 
   it("uses Gemini for a Gemini model named without a slash, passing the options on", async () => {
