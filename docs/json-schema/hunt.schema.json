@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/Saksham1800t/Bugzero/main/docs/json-schema/hunt.schema.json",
+  "title": "bugzero hunt --json",
+  "description": "What `bugzero hunt --json` prints on stdout when it ran the checks. If it could not start, it prints the document in error.schema.json instead. New fields may be added in a later release; fields are not removed or changed without a new schemaVersion.",
+  "type": "object",
+  "required": ["schemaVersion", "command", "success", "path", "framework", "packageManager", "steps", "reportPath"],
+  "properties": {
+    "schemaVersion": { "const": 1, "description": "The version of this format." },
+    "command": { "const": "hunt" },
+    "success": { "type": "boolean", "description": "True when no step failed (skipped steps do not count as failures). Matches the exit code: 0 when true, 1 when false." },
+    "path": { "type": "string", "description": "The project folder that was checked (the package's folder, with --workspace)." },
+    "framework": { "type": "string", "description": "What BugZero took the project to be, for example \"typescript\", \"python\" or \"unknown\"." },
+    "packageManager": { "type": "string", "description": "The package manager used to run the project's scripts, for example \"npm\" or \"pnpm\"." },
+    "steps": {
+      "type": "object",
+      "required": ["build", "lint", "test"],
+      "properties": {
+        "build": { "$ref": "#/definitions/step" },
+        "lint": { "$ref": "#/definitions/step" },
+        "test": { "$ref": "#/definitions/step" }
+      }
+    },
+    "reportPath": { "type": "string", "description": "Where bugzero-report.md was written." }
+  },
+  "definitions": {
+    "step": {
+      "description": "One check. timedOut and output are present only when status is \"failed\".",
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["passed", "failed", "skipped"] },
+        "timedOut": { "type": "boolean", "description": "True when the command was stopped by --timeout." },
+        "output": { "type": "string", "description": "What the command printed, including the timeout notice if there was one." }
+      },
+      "if": { "properties": { "status": { "const": "failed" } } },
+      "then": { "required": ["status", "timedOut", "output"] }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/Saksham1800t/Bugzero/main/docs/json-schema/error.schema.json",
+  "title": "bugzero --json, when it could not start",
+  "description": "What `hunt --json` and `rescue --json` print on stdout when they stop before producing a result, for example because of an invalid option or a settings file that is not valid JSON. The exit code is 1. New fields may be added in a later release; fields are not removed or changed without a new schemaVersion.",
+  "type": "object",
+  "required": ["schemaVersion", "success", "error"],
+  "properties": {
+    "schemaVersion": { "const": 1, "description": "The version of this format." },
+    "success": { "const": false },
+    "error": { "type": "string", "description": "What went wrong, in words." }
+  }
+}

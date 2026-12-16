@@ -189,6 +189,6 @@ describe("buildRescueJson", () => {
 
 describe("buildErrorJson", () => {
   it("wraps a message", () => {
-    expect(buildErrorJson("boom")).toEqual({ success: false, error: "boom" });
+    expect(buildErrorJson("boom")).toEqual({ schemaVersion: 1, success: false, error: "boom" });
   });
 });

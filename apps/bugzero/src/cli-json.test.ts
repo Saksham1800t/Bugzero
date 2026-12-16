@@ -3,6 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { schemaFor, schemaProblems } from "./validate-json";
 
 // Each test starts a real CLI process (a few seconds, more when the machine is busy
 // running the rest of the suite), which can blow past vitest's 5s default.
@@ -12,6 +13,14 @@ vi.setConfig({ testTimeout: 60_000 });
 // exactly one JSON document — is the kind that breaks silently if anyone adds a
 // stray console.log or the .env loader starts printing again.
 const CLI = path.resolve(process.cwd(), "apps/bugzero/dist/index.js");
+
+/** Parses what the CLI printed, and checks it against the published schema, so the real output is held to it too. */
+function parseJson(stdout: string) {
+  const json = JSON.parse(stdout);
+  expect(schemaProblems(schemaFor(json), json)).toEqual([]);
+  expect(json.schemaVersion).toBe(1);
+  return json;
+}
 
 describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
   let tmpDir: string;
@@ -57,7 +66,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
     try {
       const { stdout, status } = runFrom(elsewhere, "rescue", "--path", tmpDir, "--json");
 
-      expect(JSON.parse(stdout)).toMatchObject({ outcome: "already-passing", success: true });
+      expect(parseJson(stdout)).toMatchObject({ outcome: "already-passing", success: true });
       expect(status).toBe(0);
     } finally {
       fs.rmSync(elsewhere, { recursive: true, force: true });
@@ -73,7 +82,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
     makeProject(`node -e "console.log(1)"`);
 
     const { stdout, status } = run("hunt", "--json");
-    const json = JSON.parse(stdout); // throws if anything else is mixed into stdout
+    const json = parseJson(stdout); // throws if anything else is mixed into stdout
 
     expect(status).toBe(0);
     expect(json).toMatchObject({
@@ -88,7 +97,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
     makeProject(`node -e "console.error('boom');process.exit(1)"`);
 
     const { stdout, status } = run("hunt", "--json");
-    const json = JSON.parse(stdout);
+    const json = parseJson(stdout);
 
     expect(status).toBe(1);
     expect(json.success).toBe(false);
@@ -100,7 +109,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
     makeProject(`node -e "console.error('boom');process.exit(1)"`);
 
     const { stdout, status } = run("hunt", "--no-ai-report", "--json");
-    const json = JSON.parse(stdout);
+    const json = parseJson(stdout);
 
     expect(status).toBe(1);
     expect(json).toMatchObject({ command: "hunt", success: false });
@@ -144,7 +153,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
       makeMarkerProject();
 
       const { stdout, status } = run("rescue", "--approve", "--json");
-      const json = JSON.parse(stdout);
+      const json = parseJson(stdout);
 
       expect(status).toBe(1);
       expect(json.success).toBe(false);
@@ -157,7 +166,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
 
       const { stdout } = run("rescue", "--approve", "--dry-run", "--json");
 
-      expect(JSON.parse(stdout)).toMatchObject({ outcome: "dry-run" });
+      expect(parseJson(stdout)).toMatchObject({ outcome: "dry-run" });
     });
 
     it("has no effect on --print-prompt, which never writes anything either", () => {
@@ -202,7 +211,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
       makeFailingProject();
 
       const { stdout, status } = run("rescue", "--print-prompt", "--json");
-      const json = JSON.parse(stdout);
+      const json = parseJson(stdout);
 
       expect(status).toBe(0);
       expect(json).toMatchObject({ command: "rescue", outcome: "prompt-preview", success: true, attempts: 0 });
@@ -241,7 +250,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
     makeProject(`node -e "console.log(1)"`);
 
     const { stdout, status } = run("rescue", "--json");
-    const json = JSON.parse(stdout);
+    const json = parseJson(stdout);
 
     expect(status).toBe(0);
     expect(json).toMatchObject({ command: "rescue", outcome: "already-passing", success: true, attempts: 0 });
@@ -251,7 +260,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
     makeProject(`node -e "console.error('boom');process.exit(1)"`);
 
     const { stdout, status } = run("rescue", "--json", "--dry-run");
-    const json = JSON.parse(stdout);
+    const json = parseJson(stdout);
 
     expect(status).toBe(1);
     expect(json).toMatchObject({ outcome: "dry-run", success: false, dryRun: true, attempts: 0, fix: null });
@@ -261,7 +270,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
     makeProject(`node -e "console.log(1)"`);
 
     const { stdout, status } = run("rescue", "--json", "-n", "abc");
-    const json = JSON.parse(stdout);
+    const json = parseJson(stdout);
 
     expect(status).toBe(1);
     expect(json.success).toBe(false);

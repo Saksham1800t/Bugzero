@@ -9,6 +9,13 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **A versioned `--json` format.** Every `hunt --json` and `rescue --json` document, and the error document, now
+  starts with `"schemaVersion": 1`. The fields are described by JSON Schemas in `docs/json-schema/`, and tests check
+  the real output against them, so a field cannot be removed or added without the schema changing. The format only
+  grows: no existing field changed.
+
 ## [0.0.81] - 2026-12-16
 
 ### Added

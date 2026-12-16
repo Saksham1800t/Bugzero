@@ -3,6 +3,14 @@ import { uniqueFilePaths } from "@opspilot/shared";
 
 type RescueResult = Awaited<ReturnType<typeof orchestrateAndFix>>;
 
+/**
+ * The version of the `--json` format, as the `schemaVersion` field of every document. The format only grows: new
+ * fields may appear, and a field is never removed or changed in meaning without a new version, so a script that reads
+ * the fields it needs keeps working. The schemas are in docs/json-schema/, and a test fails if the output and the
+ * schemas drift apart.
+ */
+export const JSON_SCHEMA_VERSION = 1;
+
 export interface StepInput {
   success: boolean;
   skipped?: boolean;
@@ -39,6 +47,7 @@ interface ProjectInfo {
 }
 
 export interface HuntJson extends ProjectInfo {
+  schemaVersion: typeof JSON_SCHEMA_VERSION;
   command: "hunt";
   success: boolean;
   steps: { build: StepJson; lint: StepJson; test: StepJson };
@@ -50,6 +59,7 @@ export function buildHuntJson(
   steps: { build: StepInput; lint: StepInput; test: StepInput }
 ): HuntJson {
   return {
+    schemaVersion: JSON_SCHEMA_VERSION,
     command: "hunt",
     success: steps.build.success && steps.lint.success && steps.test.success,
     path: info.path,
@@ -63,6 +73,7 @@ export function buildHuntJson(
 export type RescueOutcome = "already-passing" | "fixed" | "failed" | "dry-run" | "prompt-preview";
 
 export interface RescueJson extends ProjectInfo {
+  schemaVersion: typeof JSON_SCHEMA_VERSION;
   command: "rescue";
   outcome: RescueOutcome;
   success: boolean;
@@ -103,6 +114,7 @@ export function buildRescueJson(result: RescueResult, info: ProjectInfo & { dryR
       : null;
 
   return {
+    schemaVersion: JSON_SCHEMA_VERSION,
     command: "rescue",
     outcome,
     // A preview that shows the prompt did what was asked, which is why its exit code is 0
@@ -130,6 +142,6 @@ export function buildRescueJson(result: RescueResult, info: ProjectInfo & { dryR
 }
 
 /** What either command prints in --json mode when it fails before producing a result. */
-export function buildErrorJson(message: string): { success: false; error: string } {
-  return { success: false, error: message };
+export function buildErrorJson(message: string): { schemaVersion: typeof JSON_SCHEMA_VERSION; success: false; error: string } {
+  return { schemaVersion: JSON_SCHEMA_VERSION, success: false, error: message };
 }

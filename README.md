@@ -412,7 +412,17 @@ bugzero hunt --json | jq '.steps'
 bugzero rescue --json --dry-run | jq -r '.outcome'
 ```
 
-`hunt` reports each step (`build`, `lint`, `test`) as `passed`, `failed`, or `skipped`; failed steps include the command's output and whether it timed out. `rescue` reports an `outcome` of `already-passing`, `fixed`, `failed`, or `dry-run`, along with the model, token usage, and the files and root cause of any fix. `tokenBudget` (`limit`, `used`, `estimated`) is set when a budget was given, and `stoppedEarly` is `no-progress` or `token-budget` when a run stopped before using all its attempts; both are `null` otherwise. Both include the path to the generated report. If a run can't start at all (for example, because of an invalid option), stdout is `{ "success": false, "error": "..." }`.
+`hunt` reports each step (`build`, `lint`, `test`) as `passed`, `failed`, or `skipped`; failed steps include the command's output and whether it timed out. `rescue` reports an `outcome` of `already-passing`, `fixed`, `failed`, or `dry-run`, along with the model, token usage, and the files and root cause of any fix. `tokenBudget` (`limit`, `used`, `estimated`) is set when a budget was given, and `stoppedEarly` is `no-progress` or `token-budget` when a run stopped before using all its attempts; both are `null` otherwise. Both include the path to the generated report. If a run can't start at all (for example, because of an invalid option), stdout is `{ "schemaVersion": 1, "success": false, "error": "..." }`.
+
+**The format is versioned and only grows.** Every document starts with `"schemaVersion": 1`. New fields may appear in later releases, so read the fields you need and ignore the rest; a field is not removed or changed in meaning without a new `schemaVersion`, and that would be announced in the changelog. The fields are described by JSON Schemas, which the tests check the real output against:
+
+- [`hunt.schema.json`](https://github.com/Saksham1800t/Bugzero/blob/main/docs/json-schema/hunt.schema.json)
+- [`rescue.schema.json`](https://github.com/Saksham1800t/Bugzero/blob/main/docs/json-schema/rescue.schema.json)
+- [`error.schema.json`](https://github.com/Saksham1800t/Bugzero/blob/main/docs/json-schema/error.schema.json) (when it could not start)
+
+```bash
+bugzero hunt --json | jq -e '.schemaVersion == 1' >/dev/null || echo "this script was written for version 1"
+```
 
 ---
 

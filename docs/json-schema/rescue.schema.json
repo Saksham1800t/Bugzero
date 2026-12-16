@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/Saksham1800t/Bugzero/main/docs/json-schema/rescue.schema.json",
+  "title": "bugzero rescue --json",
+  "description": "What `bugzero rescue --json` prints on stdout when it ran. If it could not start, it prints the document in error.schema.json instead. New fields may be added in a later release; fields are not removed or changed without a new schemaVersion.",
+  "type": "object",
+  "required": [
+    "schemaVersion", "command", "outcome", "success", "dryRun", "path", "framework", "packageManager", "attempts",
+    "model", "tokens", "tokenBudget", "stoppedEarly", "fix", "error", "prompt", "reportPath"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1, "description": "The version of this format." },
+    "command": { "const": "rescue" },
+    "outcome": {
+      "enum": ["already-passing", "fixed", "failed", "dry-run", "prompt-preview"],
+      "description": "already-passing: nothing was wrong. fixed: the checks pass after a repair. failed: they still fail. dry-run: --dry-run found failures and changed nothing. prompt-preview: --print-prompt printed the prompt and sent nothing."
+    },
+    "success": { "type": "boolean", "description": "Matches the exit code: 0 when true, 1 when false. A prompt-preview is a success." },
+    "dryRun": { "type": "boolean" },
+    "path": { "type": "string", "description": "The project folder (the package's folder, with --workspace)." },
+    "framework": { "type": "string" },
+    "packageManager": { "type": "string" },
+    "attempts": { "type": "integer", "minimum": 0, "description": "How many repair attempts were made." },
+    "model": { "type": ["string", "null"], "description": "The model that answered, or null when none was asked." },
+    "tokens": {
+      "type": ["object", "null"],
+      "required": ["prompt", "completion", "total"],
+      "properties": {
+        "prompt": { "type": "integer", "minimum": 0 },
+        "completion": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 }
+      },
+      "description": "What the repair attempts used, or null when it is not known."
+    },
+    "tokenBudget": {
+      "type": ["object", "null"],
+      "required": ["limit", "used", "estimated"],
+      "properties": {
+        "limit": { "type": "integer", "minimum": 0 },
+        "used": { "type": "integer", "minimum": 0 },
+        "estimated": { "type": "boolean", "description": "True when some of the count is an estimate, not what the provider reported." }
+      },
+      "description": "Set when --max-tokens was given: what the whole run used of it, the report included. Otherwise null."
+    },
+    "stoppedEarly": { "enum": ["no-progress", "token-budget", null], "description": "Why the run stopped before using all its attempts, or null when it did not." },
+    "fix": {
+      "type": ["object", "null"],
+      "required": ["rootCause", "explanation", "files"],
+      "properties": {
+        "rootCause": { "type": "string" },
+        "explanation": { "type": "string" },
+        "files": { "type": "array", "items": { "type": "string" }, "description": "The files that were changed." }
+      },
+      "description": "The fix that was applied, or null when none was."
+    },
+    "error": { "type": ["string", "null"], "description": "Why the run failed, or null." },
+    "prompt": { "type": ["string", "null"], "description": "Only set by --print-prompt: the exact prompt that would be sent to the model. Nothing was sent." },
+    "reportPath": { "type": "string" }
+  }
+}

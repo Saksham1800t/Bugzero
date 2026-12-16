@@ -3,6 +3,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { schemaFor, schemaProblems } from "./validate-json";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -58,6 +59,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero rescue --max-tokens", () => {
   it("puts the budget in the JSON result", () => {
     const result = rescue("--max-tokens", "50", "--json");
     const json = JSON.parse(result.stdout);
+    expect(schemaProblems(schemaFor(json), json)).toEqual([]);
 
     expect(json.stoppedEarly).toBe("token-budget");
     expect(json.tokenBudget).toEqual({ limit: 50, used: 0, estimated: false });
