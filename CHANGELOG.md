@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.80] - 2026-12-16
+
 ### Added
 
 - **`bugzero watch`.** Runs the build, lint and tests, then again each time a file is saved (after `--debounce`
