@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.82] - 2026-12-16
+
 ### Added
 
 - **A versioned `--json` format.** Every `hunt --json` and `rescue --json` document, and the error document, now
