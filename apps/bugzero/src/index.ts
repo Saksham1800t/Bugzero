@@ -27,6 +27,7 @@ import { buildErrorJson, buildHuntJson, buildRescueJson } from "./json-output";
 import { createApprovalHandler } from "./approval";
 import { buildChangeDiffLines, buildRescueSummary, buildUndoHintLines, buildUndoSummary, stepLabel, type StepResultLike } from "./summary";
 import { watchDirectory, watchProject } from "./watch";
+import { installHook, pathFromTop, repositoryTop, uninstallHook } from "./hook";
 
 // The current folder's .env, so commands without --path find the API key. hunt and rescue load the
 // --path project's .env as well once they know which project that is.
@@ -185,6 +186,61 @@ program
       process.once("SIGTERM", stop);
     } catch (error: any) {
       console.error(`\n❌ [BugZero] Execution failed: ${error.message || error}`);
+      process.exitCode = 1;
+    }
+  });
+
+// ── bugzero hook ─────────────────────────────────────────────────────────────
+const hook = program.command("hook").description("Check the project before every 'git push' (a pre-push hook that runs hunt, with no AI model)");
+
+hook
+  .command("install")
+  .description("Add a pre-push hook that stops the push when the build, lint or tests fail")
+  .option("-p, --path <dir>", "Path to the target project", ".")
+  .option("-w, --workspace <package>", "In a monorepo: check one package, by its name or folder (--path is the monorepo's root)")
+  .option("-t, --timeout <seconds>", TIMEOUT_DESCRIPTION)
+  .action((opts) => {
+    try {
+      const dir = path.resolve(opts.path);
+      // Fail now, not at the first push, for a package that does not exist or a bad timeout.
+      if (opts.workspace !== undefined) resolveWorkspaceTarget(dir, opts.workspace);
+      const timeoutSeconds = parseTimeout(opts.timeout);
+      const result = installHook(dir, {
+        path: pathFromTop(repositoryTop(dir), dir),
+        workspace: opts.workspace,
+        timeoutSeconds,
+      });
+
+      const verb = { created: "Installed", added: "Added BugZero to", updated: "Updated BugZero in", unchanged: "BugZero was already set up in" }[result.action];
+      console.log(`\n🪝 ${verb} ${result.file}`);
+      if (result.backup) console.log(`   Your hook, as it was, is kept in ${result.backup}`);
+      if (result.action !== "unchanged") {
+        console.log("   Each 'git push' now runs build, lint and tests first (no AI model, nothing sent anywhere) and stops if one fails.");
+        console.log("   A push can be made once without it: git push --no-verify");
+        console.log("   If bugzero is not installed on the machine that pushes, the check is skipped with a warning.");
+        console.log("   It writes bugzero-report.md in the project each time; add that file to .gitignore if you don't want it showing up.");
+      }
+      console.log("   Remove it with: bugzero hook uninstall\n");
+    } catch (error: any) {
+      console.error(`\n❌ [BugZero] ${error.message || error}`);
+      process.exitCode = 1;
+    }
+  });
+
+hook
+  .command("uninstall")
+  .description("Remove BugZero's part from the pre-push hook (anything else in it stays)")
+  .option("-p, --path <dir>", "Path to the target project", ".")
+  .action((opts) => {
+    try {
+      const result = uninstallHook(path.resolve(opts.path));
+      if (result.action === "not-installed") {
+        console.log(`\nBugZero is not in ${result.file}, so nothing was changed.\n`);
+      } else {
+        console.log(`\n🪝 ${result.action === "deleted" ? "Removed the hook" : "Took BugZero out of"} ${result.file}\n`);
+      }
+    } catch (error: any) {
+      console.error(`\n❌ [BugZero] ${error.message || error}`);
       process.exitCode = 1;
     }
   });

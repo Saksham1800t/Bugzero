@@ -292,6 +292,21 @@ bugzero watch --workspace @acme/web --path /path/to/monorepo
 - **What is watched.** The project's folders, except `node_modules`, `dist`, `build`, `out`, `coverage`, `target`, `venv`, `__pycache__` and hidden folders such as `.git`, `.next` and `.vscode`, so a build that writes its output does not set off the next run. Editors' scratch files, `.opspilot.bak` backups and `bugzero-report.md` are ignored too. Settings files such as `.env` and `.bugzerorc` are watched.
 - If the checks cannot run at all (a `.bugzerorc` that is not valid JSON, for example), it says why and keeps watching, so saving the fix runs them again. Press Ctrl+C to stop. `--path`, `--workspace` and `--timeout` work as for `hunt`.
 
+### `bugzero hook`
+Checks the project before every `git push`, so a broken build does not reach the remote.
+
+```bash
+bugzero hook install
+bugzero hook install --workspace @acme/web --timeout 300
+bugzero hook uninstall
+```
+
+- **What it installs.** A `pre-push` hook that runs `bugzero hunt --no-ai-report`. No AI model is contacted and nothing is sent anywhere. If the build, lint or tests fail, the push is stopped; `git push --no-verify` skips the check once.
+- **If you already have a pre-push hook,** BugZero adds a marked block at the end of it, after your own checks, and keeps a copy of yours as `pre-push.opspilot.bak`. `uninstall` removes only that block. If your hook is not a shell script (a Node script, say) or has an `exit` line, nothing is changed: BugZero prints the lines to add yourself.
+- **If BugZero is not installed on the machine that pushes,** the hook finds it on the PATH or in the project's `node_modules`; if it is in neither, it prints a one-line warning and lets the push go ahead. A failing check still blocks.
+- **Where it goes.** Git's own hooks folder, following `core.hooksPath` and worktrees. `--path`, `--workspace` and `--timeout` are written into the hook (the path relative to the repository), and are checked when you install, not at the first push. Running `install` again updates the block in place.
+- Each run writes `bugzero-report.md` in the project, as `hunt` does; add it to `.gitignore` if you do not want it showing up.
+
 ### `bugzero rescue`
 Run the full AI-powered repair loop. Detects build failures, generates precise code patches, applies them, and verifies the result.
 

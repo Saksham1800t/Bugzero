@@ -9,6 +9,13 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **`bugzero hook install` and `bugzero hook uninstall`.** A pre-push hook that runs `hunt --no-ai-report` and stops
+  the push when a check fails. Adds a marked block to an existing shell hook (keeping a `.opspilot.bak` copy) rather
+  than replacing it, and lets the push through, with a warning, where bugzero is not installed. Accepts `--path`,
+  `--workspace` and `--timeout`.
+
 ## [0.0.80] - 2026-12-16
 
 ### Added
