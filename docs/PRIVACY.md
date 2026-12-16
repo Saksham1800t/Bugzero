@@ -30,6 +30,7 @@ newer version, the code is the final word.
 | Command | What is sent | When |
 |---|---|---|
 | `bugzero hunt` | The output of the failed checks (build, lint, test), shortened to about 20,000 characters in total | Only if a check fails. Turn it off with `--no-ai-report` |
+| `hunt()` and `rescue()` from code | The same as the commands of those names: they are the same code, and nothing else is sent | As for the command |
 | `bugzero hook` | **Nothing.** It writes a git hook into your repository; the hook runs `hunt --no-ai-report` on each push, which contacts no model | Never sends |
 | `bugzero watch` | **Nothing.** It runs your build, lint and tests again on each change, and contacts no model | Never sends |
 | `bugzero rescue` | The repair prompt described below, once per attempt, then one more call to write the report | Only if the project fails. Nothing is sent when it already passes |

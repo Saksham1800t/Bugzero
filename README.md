@@ -424,6 +424,26 @@ bugzero rescue --json --dry-run | jq -r '.outcome'
 bugzero hunt --json | jq -e '.schemaVersion == 1' >/dev/null || echo "this script was written for version 1"
 ```
 
+### From your own code
+
+```ts
+import { hunt, rescue } from "bugzero";
+
+const checked = await hunt({ path: ".", aiReport: false });
+if (!checked.success) {
+  const repaired = await rescue({ maxAttempts: 2, maxTokens: 20000 });
+  console.log(repaired.outcome, repaired.fix?.files);
+}
+```
+
+`hunt()` and `rescue()` resolve to the same document `--json` prints, with the same `schemaVersion` and the same [JSON Schemas](https://github.com/Saksham1800t/Bugzero/tree/main/docs/json-schema), and the package ships matching TypeScript types (`HuntResult`, `RescueResult`, `RescueOutcome`, `StepStatus`).
+
+- **Options** are the command's flags in camelCase: `path`, `workspace`, `timeoutSeconds`, `aiReport` (hunt), and `maxAttempts`, `patience`, `maxTokens`, `focusTests`, `tools`, `maxToolRequests`, `triageModel`, `dryRun`, `printPrompt` (rescue). Settings in `.bugzerorc` and the API key in the environment or the project's `.env` work as they do on the command line.
+- **A check that fails is a result, not an error.** The promise rejects only when nothing could run: a bad option, a folder with no project, a `.bugzerorc` that is not valid JSON. The Error says why.
+- **It prints nothing.** The progress lines the command shows are dropped, or passed one at a time to `log: (line) => …` if you give one.
+- **One call at a time per process.** The progress output goes through the one `console`, so a second `hunt()` or `rescue()` while another is running rejects straight away. Run them one after the other.
+- Importing the package does not start the command line or read its arguments. Interactive approval (`--approve`) and `--json` are command-line features and are not part of the library.
+
 ---
 
 ## Privacy

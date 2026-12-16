@@ -9,6 +9,19 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **BugZero as a library.** `import { hunt, rescue } from "bugzero"` runs the same checks and repairs as the commands
+  and resolves to the document `--json` prints, with real TypeScript types (`HuntResult`, `RescueResult`, and
+  others). It prints nothing unless given a `log` function, and one call can run at a time per process.
+
+### Changed
+
+- The package's `main` and `types` now point at the library (`dist/lib.js`, `dist/lib.d.ts`). They used to point at
+  the command-line file, so `require("bugzero")` started the CLI and the package had no usable types. The `bugzero`
+  command is unchanged and still runs `dist/index.js`. Code that imported `bugzero/dist/index.js` directly still
+  gets the command line.
+
 ## [0.0.82] - 2026-12-16
 
 ### Added
