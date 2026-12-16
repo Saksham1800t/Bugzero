@@ -139,6 +139,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero --workspace", () => {
 
     const result = bugzero(["hunt", "--workspace", "@acme/b", "--no-ai-report", "--json"]);
 
-    expect(JSON.parse(result.stdout).path).toBe(path.join(root, "packages", "b"));
+    // The CLI reports the folder it was started in, which macOS names /private/var/... for what the temp folder calls /var/...
+    expect(fs.realpathSync.native(JSON.parse(result.stdout).path)).toBe(fs.realpathSync.native(path.join(root, "packages", "b")));
   });
 });
