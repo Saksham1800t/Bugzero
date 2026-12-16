@@ -1,6 +1,8 @@
 export * from "./framework-detector";
 export * from "./orchestrator";
 export { projectPackageManager } from "./project-check";
+export { describeProject, type ProjectSummary, type StepPlan } from "./project-steps";
+export { modelAccess, suggestedModel, SUGGESTED, type ModelAccess } from "./model-access";
 export {
   resolveFocusTests,
   resolveMaxAttempts,

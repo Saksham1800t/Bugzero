@@ -9,6 +9,19 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **`bugzero init`.** Shows what it found in the project (framework, package manager, and the build, lint and test it
+  will run), helps you pick a model, writes `.bugzerorc`, and says which API key the model needs. `--yes` asks nothing
+  and makes no network request. A `.bugzerorc` that already names a model is left exactly as it is.
+
+### Changed
+
+- `bugzero vibe` offers current models. Its built-in list, shown when OpenRouter cannot be reached, named models that
+  OpenRouter no longer has (`anthropic/claude-3.5-sonnet`, `google/gemini-2.5-pro`, `google/gemini-2.5-flash`,
+  `deepseek/deepseek-r1`); those are replaced. It now also lists Claude, GPT and Gemini models to call directly, and an
+  Ollama model. A model you saved earlier keeps working.
+
 ## [0.0.77] - 2026-12-15
 
 ### Added

@@ -29,6 +29,8 @@ export OPENROUTER_API_KEY="your_openrouter_api_key_here"
 bugzero rescue --path /path/to/your/project
 ```
 
+Or let BugZero set the project up first: `bugzero init` shows what it found, helps you pick a model, and writes `.bugzerorc`.
+
 That's it — BugZero runs your build, diagnoses the failure, generates a patch, applies it, and re-verifies, looping until it's green or it runs out of attempts.
 
 ---
@@ -208,7 +210,7 @@ export ANTHROPIC_API_KEY="your_anthropic_api_key_here"
 - **How BugZero chooses.** A model that starts with `claude-` and has no slash goes straight to Anthropic. A model with a slash, such as `anthropic/claude-opus-5-5`, still goes through OpenRouter, so no existing setting changes. Nothing is chosen for you: with no model set, BugZero still uses its OpenRouter default, even if only an Anthropic key is present.
 - **The key.** `ANTHROPIC_API_KEY` from your shell or the project's `.env`, or a sign-in made with `ant auth login`. No OpenRouter key is needed. Set `ANTHROPIC_BASE_URL` in your shell if you use an API gateway.
 - **If Claude declines a request** for safety reasons, on the newest models (`claude-fable-5-2`, `claude-fable-5-1`, `claude-opus-5-5`, `claude-opus-5` and `claude-sonnet-5-5`) Anthropic retries it on a substitute Claude model within the same call, and BugZero reports the model that answered. On other models, or if the substitute declines too, BugZero stops and says so.
-- **Model IDs** have no date on the end (`claude-opus-5-5`, not `claude-opus-5-5-20260101`). `bugzero vibe` lists OpenRouter models only, so for a Claude model edit `.bugzerorc` yourself.
+- **Model IDs** have no date on the end (`claude-opus-5-5`, not `claude-opus-5-5-20260101`). `bugzero vibe` and `bugzero init` list a Claude model for this; you can also type any model name there, or edit `.bugzerorc` yourself.
 - Replies are streamed, up to 32,000 tokens long unless `--max-tokens` or `maxTokens` leaves less. BugZero does not set thinking, effort or sampling options, so each model's own defaults apply.
 
 ### Using OpenAI directly
@@ -340,8 +342,20 @@ bugzero undo --path /path/to/your/project
 | `--dry-run` | | `false` | Show what would be restored without changing anything |
 | `--force` | | `false` | Also restore files edited after BugZero fixed them (those edits are lost) |
 
+### `bugzero init`
+Sets a project up in one command. It shows what it found (framework, package manager, and the build, lint and test it will run), helps you pick a model, writes `.bugzerorc`, and says which API key that model needs and whether it is set.
+
+```bash
+bugzero init              # asks which model to use
+bugzero init --yes        # asks nothing: takes the suggested model
+```
+
+- **It never replaces your settings.** A `.bugzerorc` that already names a model is left exactly as it is. One without a model gets only the model added, with its other settings kept. A file that cannot be read stops it, untouched.
+- **The suggested model** is BugZero's usual default through OpenRouter, unless the only key you have set belongs to another service (Anthropic, OpenAI or Google), in which case it is that service's model, so the first run works. `--yes` makes no network request at all; without it, `init` fetches OpenRouter's public model list (no key, nothing about your project), and shows a built-in list if that fails.
+- Without `--yes` it needs an interactive terminal. `--path <dir>` sets up another folder.
+
 ### `bugzero vibe`
-Interactively select which AI model to use. Fetches the current model list from OpenRouter, lets you pick one, and saves the selection to a local `.bugzerorc` config file.
+Interactively select which AI model to use. Fetches the current model list from OpenRouter, lets you pick one, and saves the selection to a local `.bugzerorc` config file. It also offers models called directly through Anthropic, OpenAI or Google, and one run locally with Ollama.
 
 ```bash
 bugzero vibe
@@ -350,11 +364,11 @@ bugzero vibe
 <details>
 <summary><strong>Supported models</strong> (curated list, plus custom entry)</summary>
 
-- DeepSeek V3 / DeepSeek R1
-- Anthropic Claude 3.5 Sonnet
-- Google Gemini 2.5 Pro / Flash
-- OpenAI GPT-4o
-- Meta Llama 3.3 Instruct
+- Through OpenRouter: DeepSeek V3 and V4 Flash, Claude Sonnet 5.5 and Haiku 5.5, GPT-6.2 Sol, Gemini 3.8 Flash, Qwen3 Coder, Llama 3.3 70B Instruct
+- Directly, with the maker's own key: Claude Sonnet 5.5, GPT-6.2 Sol, Gemini 3.8 Flash
+- On your machine, through Ollama: Qwen2.5 Coder 7B
+
+When OpenRouter's list can be fetched, a model it no longer has is left out. The names are checked against it and the makers' model pages when BugZero is released, so a newer model than these may exist; choose "another model" to type its name.
 
 </details>
 

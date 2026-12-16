@@ -154253,8 +154253,11 @@ var require_dist16 = __commonJS({
       DEFAULT_MAX_TOOL_REQUESTS: () => DEFAULT_MAX_TOOL_REQUESTS,
       DEFAULT_PATIENCE: () => DEFAULT_PATIENCE,
       REPORT_FILENAME: () => REPORT_FILENAME,
+      SUGGESTED: () => SUGGESTED,
+      describeProject: () => describeProject,
       detectFramework: () => detectFramework,
-      detectPackageManager: () => import_analyzers4.detectPackageManager,
+      detectPackageManager: () => import_analyzers5.detectPackageManager,
+      modelAccess: () => modelAccess,
       orchestrate: () => orchestrate,
       orchestrateAndFix: () => orchestrateAndFix2,
       projectPackageManager: () => projectPackageManager,
@@ -154265,7 +154268,8 @@ var require_dist16 = __commonJS({
       resolvePatience: () => resolvePatience,
       resolveTimeoutMs: () => resolveTimeoutMs,
       resolveTools: () => resolveTools,
-      resolveTriageModel: () => resolveTriageModel
+      resolveTriageModel: () => resolveTriageModel,
+      suggestedModel: () => suggestedModel
     });
     module2.exports = __toCommonJS2(index_exports);
     var import_fs2 = __toESM2(require("fs"));
@@ -154981,6 +154985,51 @@ ${rawOutput}
       return spend;
     }
     var import_analyzers4 = require_dist2();
+    function describeProject(cwd, configured) {
+      const own = resolveCommands(configured);
+      const wanted = ["build", "test"].filter((step) => own[step] === void 0);
+      const found = wanted.length === 0 ? void 0 : (0, import_analyzers4.defaultProjectCommands)(cwd, { steps: [...wanted] });
+      const scripts = (0, import_analyzers4.readScripts)(cwd);
+      const manager = (0, import_analyzers4.hasPackageJson)(cwd) ? (0, import_analyzers4.detectPackageManager)(cwd) : void 0;
+      const steps = ["build", "lint", "test"].map((step) => {
+        const mine = own[step];
+        if (mine === false) return { step, skipped: "off", source: "bugzerorc" };
+        if (typeof mine === "string") return { step, command: mine, source: "bugzerorc" };
+        const standard = found?.commands[step];
+        if (typeof standard === "string") return { step, command: standard, source: "default" };
+        if (manager && scripts.includes(step)) return { step, command: (0, import_analyzers4.getRunScriptCommand)(manager, step), source: "script" };
+        return { step, skipped: "none", source: "none" };
+      });
+      return { framework: detectFramework(cwd), packageManager: projectPackageManager(cwd), kind: found?.kind, steps };
+    }
+    var import_ai_provider2 = require_dist11();
+    var SERVICES = {
+      anthropic: { service: "Anthropic", keyNames: ["ANTHROPIC_API_KEY"] },
+      gemini: { service: "Google (Gemini)", keyNames: ["GEMINI_API_KEY", "GOOGLE_API_KEY"] },
+      ollama: { service: "Ollama on this machine", keyNames: [] },
+      openai: { service: "OpenAI", keyNames: ["OPENAI_API_KEY"] },
+      openrouter: { service: "OpenRouter", keyNames: ["OPENROUTER_API_KEY"] }
+    };
+    function modelAccess(model, env = process.env) {
+      const { service, keyNames } = SERVICES[(0, import_ai_provider2.providerFor)(model)];
+      const keySet = keyNames.length === 0 || keyNames.some((name) => (env[name] ?? "").trim() !== "");
+      return { service, keyNames: [...keyNames], keySet };
+    }
+    function suggestedModel(env = process.env) {
+      const set = (...names) => names.some((name) => (env[name] ?? "").trim() !== "");
+      if (set("OPENROUTER_API_KEY")) return SUGGESTED.openrouter;
+      if (set("ANTHROPIC_API_KEY")) return SUGGESTED.anthropic;
+      if (set("OPENAI_API_KEY")) return SUGGESTED.openai;
+      if (set("GEMINI_API_KEY", "GOOGLE_API_KEY")) return SUGGESTED.gemini;
+      return SUGGESTED.openrouter;
+    }
+    var SUGGESTED = {
+      openrouter: "deepseek/deepseek-chat",
+      anthropic: "claude-sonnet-5-5",
+      openai: "gpt-6.2-sol",
+      gemini: "gemini-3.8-flash"
+    };
+    var import_analyzers5 = require_dist2();
   }
 });
 

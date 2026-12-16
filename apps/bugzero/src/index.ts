@@ -6,6 +6,8 @@ import { createProtectedPathRules } from "@opspilot/shared";
 import { Command } from "commander";
 import fs from "fs";
 import path from "path";
+import { runInit } from "./init";
+import { fetchLiveModelIds, modelChoices } from "./models";
 import {
   orchestrate,
   orchestrateAndFix,
@@ -295,6 +297,38 @@ program
     console.log(result);
   });
 
+// ── bugzero init ─────────────────────────────────────────────────────────────
+program
+  .command("init")
+  .description("Set a project up for BugZero: show what it found, pick a model, and write .bugzerorc")
+  .option("-p, --path <dir>", "Path to the target project", ".")
+  .option("-y, --yes", "Ask nothing: use the suggested model and write the settings", false)
+  .action(async (opts) => {
+    try {
+      const cwd = path.resolve(opts.path);
+      loadProjectEnv(cwd);
+      if (opts.yes !== true && (!process.stdin.isTTY || !process.stdout.isTTY)) {
+        throw new Error("init asks which model to use, which needs an interactive terminal, and there is none here. Run it in a terminal, or use --yes to take the suggested model.");
+      }
+      const readline = await import("readline");
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      try {
+        const result = await runInit({
+          cwd,
+          yes: opts.yes === true,
+          ask: (question) => new Promise((resolve) => rl.question(question, resolve)),
+          log: (line) => console.log(line),
+        });
+        process.exitCode = result.exitCode;
+      } finally {
+        rl.close();
+      }
+    } catch (error: any) {
+      console.error(`\n❌ [BugZero] Execution failed: ${error.message || error}`);
+      process.exitCode = 1;
+    }
+  });
+
 // ── bugzero vibe ─────────────────────────────────────────────────────────────
 program
   .command("vibe")
@@ -302,7 +336,6 @@ program
   .action(async () => {
     const { getLocalConfig, saveLocalConfig } = await import("@opspilot/config");
     const readline = await import("readline");
-    const axios = (await import("axios")).default;
 
     // Checked before anything else: a choice could not be saved into a file that cannot be read.
     let currentModel: string;
@@ -317,36 +350,14 @@ program
     console.log(`\n🧠 BugZero Brain Selector`);
     console.log(`──────────────────────────────────────────────`);
 
-    let popularModels: any[] = [];
+    let liveIds: string[] | undefined;
     try {
       console.log("🌀 Fetching active models list from OpenRouter...");
-      const response = await axios.get("https://openrouter.ai/api/v1/models", { timeout: 8000 });
-      const allModels = response.data?.data || [];
-      const popularModelIds = [
-        "deepseek/deepseek-chat",
-        "deepseek/deepseek-r1",
-        "anthropic/claude-3.5-sonnet",
-        "google/gemini-2.5-pro",
-        "google/gemini-2.5-flash",
-        "openai/gpt-4o",
-        "meta-llama/llama-3.3-70b-instruct"
-      ];
-      popularModels = allModels.filter((m: any) => popularModelIds.includes(m.id));
+      liveIds = await fetchLiveModelIds();
     } catch (e: any) {
       console.warn("⚠️ Failed to fetch models list from OpenRouter. Using cached default list.");
     }
-
-    if (popularModels.length === 0) {
-      popularModels = [
-        { id: "deepseek/deepseek-chat", name: "DeepSeek V3 (Chat)" },
-        { id: "deepseek/deepseek-r1", name: "DeepSeek R1" },
-        { id: "anthropic/claude-3.5-sonnet", name: "Claude 3.5 Sonnet" },
-        { id: "google/gemini-2.5-pro", name: "Gemini 2.5 Pro" },
-        { id: "google/gemini-2.5-flash", name: "Gemini 2.5 Flash" },
-        { id: "openai/gpt-4o", name: "GPT-4o" },
-        { id: "meta-llama/llama-3.3-70b-instruct", name: "Llama 3.3 Instruct" }
-      ];
-    }
+    const popularModels = modelChoices(liveIds);
 
     console.log(`\nCurrent active model: \x1b[36m${currentModel}\x1b[0m\n`);
 
@@ -370,7 +381,7 @@ program
       }
 
       if (choice === popularModels.length + 1) {
-        rl.question("Enter custom OpenRouter Model ID (e.g. microsoft/phi-3-medium-128k-instruct): ", (customModel) => {
+        rl.question("Enter a model name (an OpenRouter id such as microsoft/phi-3-medium-128k-instruct, or claude-…, gpt-…, gemini-…, ollama/…): ", (customModel) => {
           const selected = customModel.trim();
           if (!selected) {
             console.log("❌ No model entered. Keeping current model.");

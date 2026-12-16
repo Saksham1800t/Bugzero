@@ -34,6 +34,7 @@ newer version, the code is the final word.
 | `bugzero rescue --dry-run` | The failing logs (about 20,000 characters) to write the report | Only if the project fails |
 | `bugzero rescue --print-prompt` | **Nothing.** It prints the first repair prompt and stops | Never sends |
 | `bugzero vibe` | A request for the public list of models. It carries none of your project data | When you run it |
+| `bugzero init` | The same request for the public list of models, and nothing else. `bugzero init --yes` sends nothing | When you run it without `--yes` |
 
 ## What is in a `rescue` repair prompt
 
@@ -145,7 +146,7 @@ the offer made to the model, but not what it will go on to ask for.
 - **With an `ollama/` model, the prompt goes to the Ollama you run, and BugZero sends it nowhere else.** It goes to
   `http://127.0.0.1:11434` (this machine) unless `OLLAMA_HOST` in your shell points elsewhere; if you point it at
   another machine, that machine receives the prompt. The only other request BugZero itself makes is `bugzero vibe`
-  fetching OpenRouter's model list, which sends no project data. Your build, lint and test commands, and any
+  (or `bugzero init` without `--yes`) fetching OpenRouter's model list, which sends no project data. Your build, lint and test commands, and any
   packages your project downloads, are your project's own and are not changed by this. The GitHub Action runs on
   GitHub's machines, which cannot reach an Ollama on yours.
 - **The GitHub Action** sends the same prompts. It also uses the workflow's `GITHUB_TOKEN` to commit the changed
@@ -160,6 +161,6 @@ its build and test scripts run on your machine with your environment, your key i
 
 ## Other network traffic
 
-- `bugzero vibe` asks OpenRouter for its public model list.
+- `bugzero vibe`, and `bugzero init` without `--yes`, ask OpenRouter for its public model list.
 - Installing or updating the package goes through npm, as for any package.
 - BugZero does not check for updates, collect analytics, or report errors anywhere.
