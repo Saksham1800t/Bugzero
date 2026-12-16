@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.78] - 2026-12-16
+
 ### Added
 
 - **`bugzero init`.** Shows what it found in the project (framework, package manager, and the build, lint and test it
