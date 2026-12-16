@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.81] - 2026-12-16
+
 ### Added
 
 - **`bugzero hook install` and `bugzero hook uninstall`.** A pre-push hook that runs `hunt --no-ai-report` and stops
