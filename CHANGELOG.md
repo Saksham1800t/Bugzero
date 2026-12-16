@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.83] - 2026-12-17
+
 ### Added
 
 - **BugZero as a library.** `import { hunt, rescue } from "bugzero"` runs the same checks and repairs as the commands
