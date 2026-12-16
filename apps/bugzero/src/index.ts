@@ -25,7 +25,8 @@ import {
 } from "@opspilot/core";
 import { buildErrorJson, buildHuntJson, buildRescueJson } from "./json-output";
 import { createApprovalHandler } from "./approval";
-import { buildChangeDiffLines, buildRescueSummary, buildUndoHintLines, buildUndoSummary } from "./summary";
+import { buildChangeDiffLines, buildRescueSummary, buildUndoHintLines, buildUndoSummary, stepLabel, type StepResultLike } from "./summary";
+import { watchDirectory, watchProject } from "./watch";
 
 // The current folder's .env, so commands without --path find the API key. hunt and rescue load the
 // --path project's .env as well once they know which project that is.
@@ -110,13 +111,7 @@ program
       const { build, lint, test } = await orchestrate({ cwd, settingsDir: workspace?.settingsDir, timeoutSeconds, aiReport: opts.aiReport });
 
       console.log("── Pipeline Summary ───────────────────────────");
-      const label = (r: { success: boolean; skipped?: boolean; disabled?: boolean; noCommand?: boolean }) => {
-        if (r.skipped) {
-          if (r.disabled) return "⏭️  Skipped (turned off in .bugzerorc)";
-          return r.noCommand ? "⏭️  Skipped (no command set)" : "⏭️  Skipped (no script)";
-        }
-        return r.success ? "✅ Passed" : "❌ Failed (see report)";
-      };
+      const label = (r: StepResultLike) => stepLabel(r);
       console.log(`   Build: ${label(build)}`);
       console.log(`   Lint:  ${label(lint)}`);
       console.log(`   Tests: ${label(test)}`);
@@ -136,6 +131,61 @@ program
     } catch (error: any) {
       console.error(`\n❌ [BugZero] Execution failed: ${error.message || error}`);
       finish(1, json ? buildErrorJson(String(error.message || error)) : undefined);
+    }
+  });
+
+// ── bugzero watch ────────────────────────────────────────────────────────────
+/** The `--debounce` flag: milliseconds to wait after the last change, 0 to 60000. */
+function parseDebounce(value: string | undefined): number {
+  if (value === undefined) return 500;
+  const ms = Number(value);
+  if (!Number.isInteger(ms) || ms < 0 || ms > 60_000) {
+    throw new Error(`--debounce must be a whole number of milliseconds from 0 to 60000 (received ${JSON.stringify(value)}).`);
+  }
+  return ms;
+}
+
+program
+  .command("watch")
+  .description("Run build, lint and tests again each time a file changes. Sends nothing to an AI model and writes no report")
+  .option("-p, --path <dir>", "Path to the target project", ".")
+  .option("-w, --workspace <package>", "In a monorepo: work on one package, by its name or folder (--path is the monorepo's root)")
+  .option("-t, --timeout <seconds>", TIMEOUT_DESCRIPTION)
+  .option("--debounce <ms>", "How long to wait after the last change before checking, 0 to 60000 (default 500)")
+  .action(async (opts) => {
+    try {
+      const workspace = opts.workspace === undefined ? undefined : resolveWorkspaceTarget(path.resolve(opts.path), opts.workspace);
+      const cwd = workspace?.cwd ?? path.resolve(opts.path);
+      loadProjectEnv(cwd);
+      const timeoutSeconds = parseTimeout(opts.timeout);
+      const debounceMs = parseDebounce(opts.debounce);
+
+      console.log(`\n👀 BugZero — Watching project`);
+      console.log(`   Path:      ${cwd}`);
+      for (const line of workspaceLines(workspace)) console.log(line);
+      console.log(`   Framework: ${detectFramework(cwd)}`);
+      console.log(`   Package manager: ${projectPackageManager(cwd)}`);
+      console.log(`   Debounce:  ${debounceMs}ms`);
+      console.log("   Nothing is sent to an AI model, and no report is written. node_modules, build output and hidden folders are not watched.");
+
+      const handle = watchProject({
+        cwd,
+        debounceMs,
+        check: () => orchestrate({ cwd, settingsDir: workspace?.settingsDir, timeoutSeconds, quiet: true }),
+        startWatcher: watchDirectory,
+        log: (line) => console.log(line),
+      });
+      const stop = () => {
+        void handle.stop().then(() => {
+          console.log("\nStopped watching.");
+          process.exit(0);
+        });
+      };
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+    } catch (error: any) {
+      console.error(`\n❌ [BugZero] Execution failed: ${error.message || error}`);
+      process.exitCode = 1;
     }
   });
 

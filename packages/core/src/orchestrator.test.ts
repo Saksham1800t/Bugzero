@@ -922,6 +922,25 @@ describe("settings kept in another folder (a package of a monorepo)", () => {
     expect(mockPreviewAnalysisPrompt).toHaveBeenCalledWith(packageDir, "error: broken", { toolRequests: 0, settingsDir: rootDir });
   });
 
+  it("hunt with quiet runs the checks and gives back their results, with no report, no model and no announcement", async () => {
+    rootSettings({ commands: { build: "make", lint: false } });
+    mockRunBuild.mockResolvedValue({ success: false, output: "error: broken" });
+
+    const results = await orchestrate({ cwd: packageDir, settingsDir: rootDir, quiet: true });
+
+    expect(results.build).toEqual({ success: false, output: "error: broken" });
+    expect(mockRunBuild).toHaveBeenCalledWith(packageDir, { timeoutMs: undefined, commands: { build: "make", lint: false } });
+    expect(fs.existsSync(path.join(packageDir, REPORT_FILENAME))).toBe(false);
+    expect(mockInvoke).not.toHaveBeenCalled();
+    expect(vi.mocked(console.log).mock.calls.flat().join("\n")).not.toContain("Commands from .bugzerorc");
+  });
+
+  it("hunt with quiet still stops, naming the file, when the settings cannot be used", async () => {
+    fs.writeFileSync(path.join(rootDir, ".bugzerorc"), "{ not json");
+
+    await expect(orchestrate({ cwd: packageDir, settingsDir: rootDir, quiet: true })).rejects.toThrow("is not valid JSON");
+  });
+
   it("changes nothing when no other folder is named", async () => {
     fs.writeFileSync(path.join(packageDir, ".bugzerorc"), JSON.stringify({ tools: true }));
 

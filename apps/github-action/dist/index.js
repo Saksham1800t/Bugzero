@@ -154710,21 +154710,23 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       const settingsDir = options.settingsDir ?? cwd;
       const project = projectCommands(cwd, (0, import_config.getLocalConfig)(settingsDir).commands);
       assertProject(cwd, project.commands);
-      announceCommands(project);
+      if (!options.quiet) announceCommands(project);
       const stepOptions = { timeoutMs, commands: project.commands };
       const [build, lint, test] = await Promise.all([
         (0, import_analyzers3.runBuild)(cwd, stepOptions),
         (0, import_analyzers3.runLint)(cwd, stepOptions),
         (0, import_analyzers3.runTests)(cwd, stepOptions)
       ]);
-      await writeReport(cwd, "hunt", {
-        settingsDir,
-        success: build.success && lint.success && test.success,
-        build,
-        lint,
-        test,
-        aiReport: options.aiReport
-      });
+      if (!options.quiet) {
+        await writeReport(cwd, "hunt", {
+          settingsDir,
+          success: build.success && lint.success && test.success,
+          build,
+          lint,
+          test,
+          aiReport: options.aiReport
+        });
+      }
       return { build, lint, test };
     }
     async function orchestrateAndFix2(options = {}) {

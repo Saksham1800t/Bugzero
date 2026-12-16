@@ -9,6 +9,12 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **`bugzero watch`.** Runs the build, lint and tests, then again each time a file is saved (after `--debounce`
+  milliseconds of quiet, 500 by default). Shows each run's result and the first lines of what failed. Sends nothing
+  to an AI model and writes no report. Accepts `--path`, `--workspace` and `--timeout`.
+
 ## [0.0.79] - 2026-12-16
 
 ### Added

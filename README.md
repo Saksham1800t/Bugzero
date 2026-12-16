@@ -279,6 +279,19 @@ bugzero hunt --no-ai-report
 
 > **Heads-up for 1.0:** `hunt` will stop calling an AI model by default, and the AI diagnosis will become opt-in. Until then nothing changes unless you pass `--no-ai-report`.
 
+### `bugzero watch`
+Runs the build, lint and tests, then again each time you save a file, and shows the result of each run. It is `hunt` on a loop, for keeping an eye on a project while you work.
+
+```bash
+bugzero watch
+bugzero watch --workspace @acme/web --path /path/to/monorepo
+```
+
+- **Nothing is sent to an AI model, and no report is written.** It only runs your own checks. When something fails, it shows the first lines of what the first failing step printed, and suggests `bugzero rescue`.
+- **Saves are grouped.** It waits 500 ms after the last change (`--debounce <ms>`, 0 to 60000) so a burst of saves is one run. A change made while a run is going is not lost: one more run follows it.
+- **What is watched.** The project's folders, except `node_modules`, `dist`, `build`, `out`, `coverage`, `target`, `venv`, `__pycache__` and hidden folders such as `.git`, `.next` and `.vscode`, so a build that writes its output does not set off the next run. Editors' scratch files, `.opspilot.bak` backups and `bugzero-report.md` are ignored too. Settings files such as `.env` and `.bugzerorc` are watched.
+- If the checks cannot run at all (a `.bugzerorc` that is not valid JSON, for example), it says why and keeps watching, so saving the fix runs them again. Press Ctrl+C to stop. `--path`, `--workspace` and `--timeout` work as for `hunt`.
+
 ### `bugzero rescue`
 Run the full AI-powered repair loop. Detects build failures, generates precise code patches, applies them, and verifies the result.
 

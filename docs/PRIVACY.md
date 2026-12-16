@@ -30,6 +30,7 @@ newer version, the code is the final word.
 | Command | What is sent | When |
 |---|---|---|
 | `bugzero hunt` | The output of the failed checks (build, lint, test), shortened to about 20,000 characters in total | Only if a check fails. Turn it off with `--no-ai-report` |
+| `bugzero watch` | **Nothing.** It runs your build, lint and tests again on each change, and contacts no model | Never sends |
 | `bugzero rescue` | The repair prompt described below, once per attempt, then one more call to write the report | Only if the project fails. Nothing is sent when it already passes |
 | `bugzero rescue --dry-run` | The failing logs (about 20,000 characters) to write the report | Only if the project fails |
 | `bugzero rescue --print-prompt` | **Nothing.** It prints the first repair prompt and stops | Never sends |

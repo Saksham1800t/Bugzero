@@ -156,6 +156,11 @@ export interface OrchestrateOptions {
   /** `hunt` only: set to false to write the report without contacting an AI model (default: true) */
   aiReport?: boolean;
   /**
+   * `hunt` only: run the checks and give back their results, and nothing else: no report is written, no AI model is
+   * contacted, and the commands are not announced. For a caller that shows the results itself, such as `watch`.
+   */
+  quiet?: boolean;
+  /**
    * `rescue` only: run the checks, then return the exact prompt that would be sent to the AI model as
    * `promptPreview` without sending it, repairing anything, or writing a report.
    */
@@ -171,7 +176,7 @@ export async function orchestrate(options: OrchestrateOptions = {}) {
   const settingsDir = options.settingsDir ?? cwd;
   const project = projectCommands(cwd, getLocalConfig(settingsDir).commands);
   assertProject(cwd, project.commands);
-  announceCommands(project);
+  if (!options.quiet) announceCommands(project);
   const stepOptions = { timeoutMs, commands: project.commands };
   const [build, lint, test] = await Promise.all([
     runBuild(cwd, stepOptions),
@@ -179,14 +184,16 @@ export async function orchestrate(options: OrchestrateOptions = {}) {
     runTests(cwd, stepOptions),
   ]);
 
-  await writeReport(cwd, "hunt", {
-    settingsDir,
-    success: build.success && lint.success && test.success,
-    build,
-    lint,
-    test,
-    aiReport: options.aiReport,
-  });
+  if (!options.quiet) {
+    await writeReport(cwd, "hunt", {
+      settingsDir,
+      success: build.success && lint.success && test.success,
+      build,
+      lint,
+      test,
+      aiReport: options.aiReport,
+    });
+  }
 
   return { build, lint, test };
 }

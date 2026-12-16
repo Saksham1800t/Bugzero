@@ -5,6 +5,23 @@ import { uniqueFilePaths } from "@opspilot/shared";
 
 type RescueResult = Awaited<ReturnType<typeof orchestrateAndFix>>;
 
+/** What a check says about itself, as far as showing it goes. */
+export interface StepResultLike {
+  success: boolean;
+  skipped?: boolean;
+  disabled?: boolean;
+  noCommand?: boolean;
+}
+
+/** One line for a check: passed, failed, or skipped and why. `failed` is what a failure is called. */
+export function stepLabel(result: StepResultLike, failed = "❌ Failed (see report)"): string {
+  if (result.skipped) {
+    if (result.disabled) return "⏭️  Skipped (turned off in .bugzerorc)";
+    return result.noCommand ? "⏭️  Skipped (no command set)" : "⏭️  Skipped (no script)";
+  }
+  return result.success ? "✅ Passed" : failed;
+}
+
 export interface RescueSummary {
   lines: string[];
   exitCode: 0 | 1;
