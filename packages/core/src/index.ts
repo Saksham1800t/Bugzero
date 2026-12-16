@@ -2,6 +2,7 @@ export * from "./framework-detector";
 export * from "./orchestrator";
 export { projectPackageManager } from "./project-check";
 export { describeProject, type ProjectSummary, type StepPlan } from "./project-steps";
+export { resolveWorkspaceTarget, type WorkspaceTarget } from "./workspace-target";
 export { modelAccess, suggestedModel, SUGGESTED, type ModelAccess } from "./model-access";
 export {
   resolveFocusTests,

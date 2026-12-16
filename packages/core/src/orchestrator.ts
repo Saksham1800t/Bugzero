@@ -144,6 +144,11 @@ export interface OrchestrateOptions {
    * sent the errors and those file names, not the files (default: from .bugzerorc, else none).
    */
   triageModel?: string;
+  /**
+   * The folder whose `.bugzerorc` applies, when it is not `cwd` (default: `cwd`). For a package of a monorepo that
+   * has no settings file of its own, the monorepo's root. Files are still read and changed only inside `cwd`.
+   */
+  settingsDir?: string;
   /** When true, only analyse — never write files */
   dryRun?: boolean;
   /** Stop any build/lint/test command that runs longer than this many seconds (default: no limit) */
@@ -163,7 +168,8 @@ export interface OrchestrateOptions {
 export async function orchestrate(options: OrchestrateOptions = {}) {
   const cwd = options.cwd ?? process.cwd();
   const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
-  const project = projectCommands(cwd, getLocalConfig(cwd).commands);
+  const settingsDir = options.settingsDir ?? cwd;
+  const project = projectCommands(cwd, getLocalConfig(settingsDir).commands);
   assertProject(cwd, project.commands);
   announceCommands(project);
   const stepOptions = { timeoutMs, commands: project.commands };
@@ -174,6 +180,7 @@ export async function orchestrate(options: OrchestrateOptions = {}) {
   ]);
 
   await writeReport(cwd, "hunt", {
+    settingsDir,
     success: build.success && lint.success && test.success,
     build,
     lint,
@@ -195,7 +202,8 @@ export async function orchestrateAndFix(
   const cwd = options.cwd ?? process.cwd();
   const maxAttempts = resolveMaxAttempts(options.maxAttempts);
   const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
-  const config = getLocalConfig(cwd);
+  const settingsDir = options.settingsDir ?? cwd;
+  const config = getLocalConfig(settingsDir);
   const patience = resolvePatience(options.patience, config.patience);
   const focusTests = resolveFocusTests(options.focusTests, config.focusTests);
   const maxTokens = resolveMaxTokens(options.maxTokens, config.maxTokens);
@@ -238,6 +246,7 @@ export async function orchestrateAndFix(
       return { success: true, attempts: 0, finalOutput: "" };
     }
     await writeReport(cwd, "rescue", {
+    settingsDir,
       success: true,
       attempts: 0,
       maxAttempts,
@@ -259,13 +268,17 @@ export async function orchestrateAndFix(
       success: false,
       attempts: 0,
       finalOutput: pipelineResult.output,
-      promptPreview: previewAnalysisPrompt(cwd, pipelineResult.output, { toolRequests: tools ? maxToolRequests : 0 }),
+      promptPreview: previewAnalysisPrompt(cwd, pipelineResult.output, {
+        toolRequests: tools ? maxToolRequests : 0,
+        ...(settingsDir === cwd ? {} : { settingsDir }),
+      }),
     };
   }
 
   if (options.dryRun) {
     console.log("[BugZero] Dry-run mode — skipping AI fix.");
     const spend = await writeReport(cwd, "rescue", {
+    settingsDir,
       success: false,
       attempts: 0,
       maxAttempts,
@@ -298,6 +311,7 @@ export async function orchestrateAndFix(
     tools,
     maxToolRequests,
     triageModel,
+    settingsDir,
     commands,
     initialStep: pipelineResult.step,
   });
@@ -326,6 +340,7 @@ export async function orchestrateAndFix(
   };
 
   const spend = await writeReport(cwd, "rescue", {
+    settingsDir,
     success: result.success,
     attempts: result.attempts,
     maxAttempts,
@@ -367,6 +382,8 @@ async function writeReport(
   cwd: string,
   type: "hunt" | "rescue",
   data: {
+    /** Where the `.bugzerorc` that picks the model is, when not in `cwd` */
+    settingsDir?: string;
     success: boolean;
     attempts?: number;
     maxAttempts?: number;
@@ -394,6 +411,7 @@ async function writeReport(
   let content = "";
 
   const provider = createProvider();
+  const settingsDir = data.settingsDir ?? cwd;
   const spend: ReportSpend = { tokensUsed: data.tokensUsed ?? 0, tokensEstimated: data.tokensEstimated ?? false };
 
   /**
@@ -407,7 +425,7 @@ async function writeReport(
       throw new Error(budget.reason);
     }
     console.log(announcement);
-    const result = await provider.invoke(prompt, { cwd, maxTokens: budget.maxReplyTokens });
+    const result = await provider.invoke(prompt, { cwd: settingsDir, maxTokens: budget.maxReplyTokens });
     if (data.maxTokens === undefined) return result;
 
     const cost = countCallTokens(data.maxTokens, prompt, result);
@@ -462,7 +480,7 @@ ${logs}
         const prompt = buildHuntDiagnosisPrompt({ build, lint, test });
 
         try {
-          const result = await provider.invoke(prompt, { cwd });
+          const result = await provider.invoke(prompt, { cwd: settingsDir });
           content = result.content;
           content += `\n\n---\n### 🔍 BugZero Hunt Metadata\n- **AI Brain (Model) used for Diagnosis:** \`${result.model || "unknown"}\`\n- **Token Usage for Diagnosis:** ${result.usage ? `Prompt: **${result.usage.prompt_tokens}** | Completion: **${result.usage.completion_tokens}** | Total: **${result.usage.total_tokens}**` : "*N/A*"}`;
         } catch (e: any) {

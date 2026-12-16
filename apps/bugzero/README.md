@@ -312,6 +312,7 @@ The whole proposed fix is shown at once, because a fix that spans several files 
 | Flag | Short | Default | Description |
 |---|---|---|---|
 | `--path <dir>` | `-p` | `.` | Path to the target project |
+| `--workspace <package>` | `-w` | none | In a monorepo, work on one package, by name or folder (see [Monorepos](#monorepos)) |
 | `--max-attempts <n>` | `-n` | `3` | Maximum AI fix iterations before giving up |
 | `--timeout <seconds>` | `-t` | none | Stop any build, lint, or test command that runs longer than this many seconds |
 | `--patience <n>` | | `2` | Stop early after this many attempts in a row make no progress. `0` turns it off |
@@ -499,6 +500,20 @@ A folder with a `pom.xml` (Maven) or a Gradle build script (`build.gradle`, `bui
 - A folder with both a `pom.xml` and a Gradle script uses Maven, or Gradle if Maven cannot be run. A folder that also has a `Cargo.toml` is treated as Rust, one that also has a `go.mod` as Go, and one that also has a `package.json` as Node.js, as before.
 - Android projects, whose Gradle tasks have other names, and Kotlin-only projects are not given defaults. Set `commands` for them.
 - `javac`, Maven and Gradle output is understood: each compiler error counts as one error (Maven prints each twice; BugZero counts it once), and so does each failed test, so BugZero can tell when attempts are not getting anywhere and stop early.
+
+### Monorepos
+
+In a pnpm, npm, Yarn or Bun workspace, point `--path` at the monorepo's root and name the package with `--workspace` (or `-w`), by its package name or its folder:
+
+```bash
+bugzero hunt --workspace @acme/web
+bugzero rescue --workspace packages/ui --path /path/to/monorepo
+```
+
+- **Packages are found** from `pnpm-workspace.yaml`, or the `workspaces` of the root `package.json` (a list, or Yarn's `{"packages": [...]}`). Patterns such as `packages/*`, `apps/**` and `!packages/legacy` work. If the name matches nothing, BugZero lists the packages it found.
+- **Only that package is touched.** Its build, lint and tests run in its folder, and only files inside it are read, sent to the model, or changed. A fix that needs a change in another package is not possible, and the report says what failed. The `.opspilot.bak` backups are saved next to the changed files, and `bugzero undo --path <the package's folder>` puts them back.
+- **Settings.** The package's own `.bugzerorc` is used if it has one; otherwise the one at the monorepo root, so the model, `protect` list and token limit can be set once for the whole repo. The two files are not merged. `protect`, `allow` and `commands` are read relative to the package folder.
+- **Package manager.** It is taken from the root (its `packageManager` field, or its lockfile), so a package of a pnpm workspace runs `pnpm run build`, not `npm run build`. This also applies when you use `--path packages/web` without `--workspace`; that run does not read the root's `.bugzerorc`.
 
 ---
 

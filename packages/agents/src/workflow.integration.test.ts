@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { scriptedReplies, receivedPrompts, receivedOptions, modelReports } = vi.hoisted(() => ({
   scriptedReplies: [] as string[],
   receivedPrompts: [] as string[],
-  receivedOptions: [] as { maxTokens?: number; model?: string }[],
+  receivedOptions: [] as { maxTokens?: number; model?: string; cwd?: string }[],
   // What the fake model says about each reply, besides its text. Tests change it to report other token counts,
   // or to fail every request that names a given model.
   modelReports: { extra: {} as Record<string, unknown>, failFor: undefined as string | undefined },
@@ -16,7 +16,7 @@ const { scriptedReplies, receivedPrompts, receivedOptions, modelReports } = vi.h
 
 vi.mock("@opspilot/ai-provider", () => ({
   createProvider: () => ({
-    async invoke(prompt: string, options: { maxTokens?: number; model?: string } = {}) {
+    async invoke(prompt: string, options: { maxTokens?: number; model?: string; cwd?: string } = {}) {
       receivedPrompts.push(prompt);
       receivedOptions.push(options);
       if (modelReports.failFor !== undefined && options.model === modelReports.failFor) {
@@ -1071,6 +1071,60 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
       expect(receivedPrompts).toHaveLength(0);
       expect(state.success).toBe(false);
       expect(logged()).toContain("no room");
+    });
+  });
+
+  describe("with settings kept in another folder (a package of a monorepo)", () => {
+    let settingsDir: string;
+
+    beforeEach(() => {
+      settingsDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-workflow-settings-"));
+    });
+
+    afterEach(() => {
+      fs.rmSync(settingsDir, { recursive: true, force: true });
+    });
+
+    it("asks the model using that folder, so its .bugzerorc picks the model", async () => {
+      scriptedReplies.push(reply("a.txt", "a"), reply("b.txt", "b"));
+
+      await runRepairWorkflow({ cwd: projectDir, settingsDir, logs: "error: a.txt is still broken", maxAttempts: 3 });
+
+      expect(receivedOptions.length).toBeGreaterThan(0);
+      for (const options of receivedOptions) expect(options.cwd).toBe(settingsDir);
+    });
+
+    it("refuses a fix to a file that folder's protect list names, and never touches it", async () => {
+      fs.writeFileSync(path.join(settingsDir, ".bugzerorc"), JSON.stringify({ protect: ["a.txt"] }));
+      scriptedReplies.push(reply("a.txt", "a"));
+
+      const state = await runRepairWorkflow({ cwd: projectDir, settingsDir, logs: "error: a.txt is still broken", maxAttempts: 1 });
+
+      expect(state.success).toBe(false);
+      expect(fs.readFileSync(path.join(projectDir, "a.txt"), "utf8")).toBe("state: broken\n");
+      expect(fs.existsSync(path.join(projectDir, "a.txt.opspilot.bak"))).toBe(false);
+    });
+
+    it("does not apply the protect list of the project's own folder instead", async () => {
+      fs.writeFileSync(path.join(projectDir, ".bugzerorc"), JSON.stringify({ protect: ["a.txt"] }));
+      scriptedReplies.push(reply("a.txt", "a"), reply("b.txt", "b"));
+
+      const state = await runRepairWorkflow({ cwd: projectDir, settingsDir, logs: "error: a.txt is still broken", maxAttempts: 3 });
+
+      expect(state.success).toBe(true);
+    });
+
+    it("still keeps every edit inside the project's own folder", async () => {
+      const outside = path.join(settingsDir, "outside.txt");
+      fs.writeFileSync(outside, "state: broken\n");
+      scriptedReplies.push(
+        JSON.stringify({ rootCause: "x", explanation: "y", patches: [{ filePath: "../" + path.basename(settingsDir) + "/outside.txt", search: "broken", replace: "FIXED" }] })
+      );
+
+      const state = await runRepairWorkflow({ cwd: projectDir, settingsDir, logs: "error: a.txt is still broken", maxAttempts: 1 });
+
+      expect(state.success).toBe(false);
+      expect(fs.readFileSync(outside, "utf8")).toBe("state: broken\n");
     });
   });
 });

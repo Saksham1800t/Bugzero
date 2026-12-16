@@ -9,6 +9,18 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Work on one package of a monorepo.** `bugzero hunt` and `bugzero rescue` accept `--workspace <package>` (`-w`),
+  by package name or folder, with `--path` at the monorepo's root. Workspaces are read from `pnpm-workspace.yaml` or
+  the `workspaces` of `package.json` (pnpm, npm, Yarn, Bun). Only that package's folder is read and changed. Its own
+  `.bugzerorc` is used, or else the root's.
+
+### Fixed
+
+- A package inside a pnpm, Yarn or Bun workspace is now run with that package manager. It has no lockfile of its own,
+  so BugZero used `npm` there before. This also applies to `--path packages/<name>`.
+
 ## [0.0.78] - 2026-12-16
 
 ### Added

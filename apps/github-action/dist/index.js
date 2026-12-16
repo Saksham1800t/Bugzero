@@ -26511,8 +26511,10 @@ var require_dist2 = __commonJS({
       defaultRustCommands: () => defaultRustCommands,
       detectPackageManager: () => detectPackageManager2,
       detectTestRunner: () => detectTestRunner,
+      discoverWorkspaces: () => discoverWorkspaces,
       findFailingTestFiles: () => findFailingTestFiles,
       findPython: () => findPython,
+      findWorkspaceRoot: () => findWorkspaceRoot,
       getRunScriptCommand: () => getRunScriptCommand,
       hasPackageJson: () => hasPackageJson,
       isGoProject: () => isGoProject,
@@ -26521,6 +26523,7 @@ var require_dist2 = __commonJS({
       isRustProject: () => isRustProject,
       parseErrors: () => parseErrors,
       planFocusedTests: () => planFocusedTests,
+      pnpmWorkspacePatterns: () => pnpmWorkspacePatterns,
       readScriptText: () => readScriptText,
       readScripts: () => readScripts,
       runBuild: () => runBuild,
@@ -26535,10 +26538,113 @@ var require_dist2 = __commonJS({
       usesPytest: () => usesPytest
     });
     module2.exports = __toCommonJS2(index_exports);
-    var import_fs2 = __toESM2(require("fs"));
-    var import_path3 = __toESM2(require("path"));
     var import_fs3 = __toESM2(require("fs"));
+    var import_path4 = __toESM2(require("path"));
+    var import_fs2 = __toESM2(require("fs"));
     var import_path2 = __toESM2(require("path"));
+    var import_fs4 = __toESM2(require("fs"));
+    var import_path3 = __toESM2(require("path"));
+    var MAX_DEPTH = 6;
+    function readJson(file) {
+      try {
+        return JSON.parse(import_fs4.default.readFileSync(file, "utf-8"));
+      } catch {
+        return void 0;
+      }
+    }
+    function pnpmWorkspacePatterns(yaml) {
+      const patterns = [];
+      let inPackages = false;
+      for (const raw of yaml.split(/\r?\n/)) {
+        const line = raw.replace(/\s+#.*$/, "").trimEnd();
+        if (line.trim() === "") continue;
+        if (/^\S/.test(line)) {
+          inPackages = /^packages\s*:/.test(line);
+          const inline = line.match(/^packages\s*:\s*\[(.*)\]\s*$/);
+          if (inline) patterns.push(...inline[1].split(",").map(unquote).filter(Boolean));
+          continue;
+        }
+        const item = inPackages ? line.match(/^\s*-\s*(.+)$/) : null;
+        if (item) patterns.push(unquote(item[1]));
+      }
+      return patterns;
+    }
+    function unquote(text) {
+      return text.trim().replace(/^(['"])(.*)\1$/, "$2").trim();
+    }
+    function declaredPatterns(root) {
+      try {
+        const yaml = import_fs4.default.readFileSync(import_path3.default.join(root, "pnpm-workspace.yaml"), "utf-8");
+        return pnpmWorkspacePatterns(yaml);
+      } catch {
+      }
+      const workspaces = readJson(import_path3.default.join(root, "package.json"))?.workspaces;
+      const list = Array.isArray(workspaces) ? workspaces : Array.isArray(workspaces?.packages) ? workspaces.packages : void 0;
+      return list?.filter((entry) => typeof entry === "string");
+    }
+    function segmentMatcher(segment) {
+      const source = segment.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
+      const regex = new RegExp(`^${source}$`);
+      return (name) => regex.test(name);
+    }
+    function subdirectories(dir) {
+      try {
+        return import_fs4.default.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== "node_modules" && !entry.name.startsWith(".")).map((entry) => entry.name);
+      } catch {
+        return [];
+      }
+    }
+    function expand2(root, pattern) {
+      const segments = pattern.replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "").split("/").filter(Boolean);
+      const found = [];
+      const walk = (relative, rest, depth) => {
+        if (rest.length === 0) {
+          found.push(relative.join("/"));
+          return;
+        }
+        if (depth > MAX_DEPTH) return;
+        const [head, ...tail] = rest;
+        const here = import_path3.default.join(root, ...relative);
+        if (head === "**") {
+          walk(relative, tail, depth);
+          for (const name of subdirectories(here)) walk([...relative, name], rest, depth + 1);
+        } else if (/[*?]/.test(head)) {
+          const matches = segmentMatcher(head);
+          for (const name of subdirectories(here)) if (matches(name)) walk([...relative, name], tail, depth + 1);
+        } else if (!head.startsWith(".") && head !== "node_modules" && import_fs4.default.existsSync(import_path3.default.join(here, head))) {
+          walk([...relative, head], tail, depth + 1);
+        }
+      };
+      walk([], segments, 0);
+      return found;
+    }
+    function discoverWorkspaces(root) {
+      const patterns = declaredPatterns(root);
+      if (patterns === void 0) return void 0;
+      const included = /* @__PURE__ */ new Set();
+      const excluded = /* @__PURE__ */ new Set();
+      for (const pattern of patterns) {
+        const negated = pattern.startsWith("!");
+        for (const relative of expand2(root, negated ? pattern.slice(1) : pattern)) (negated ? excluded : included).add(relative);
+      }
+      const packages = [];
+      for (const relativeDir of [...included].sort()) {
+        if (relativeDir === "" || excluded.has(relativeDir)) continue;
+        const dir = import_path3.default.join(root, ...relativeDir.split("/"));
+        const manifest = readJson(import_path3.default.join(dir, "package.json"));
+        if (manifest === void 0) continue;
+        packages.push({ name: typeof manifest.name === "string" && manifest.name !== "" ? manifest.name : relativeDir, dir, relativeDir });
+      }
+      return packages;
+    }
+    function findWorkspaceRoot(dir) {
+      const start = import_path3.default.resolve(dir);
+      for (let parent = import_path3.default.dirname(start); ; parent = import_path3.default.dirname(parent)) {
+        const packages = discoverWorkspaces(parent);
+        if (packages?.some((candidate) => import_path3.default.resolve(candidate.dir) === start)) return parent;
+        if (parent === import_path3.default.dirname(parent)) return void 0;
+      }
+    }
     var VALID_MANAGERS = ["npm", "pnpm", "yarn", "bun"];
     var LOCKFILE_MANAGERS = [
       { file: "pnpm-workspace.yaml", manager: "pnpm" },
@@ -26551,8 +26657,8 @@ var require_dist2 = __commonJS({
     function detectPackageManager2(cwd = process.cwd()) {
       try {
         const pkgPath = import_path2.default.join(cwd, "package.json");
-        if (import_fs3.default.existsSync(pkgPath)) {
-          const pkg = JSON.parse(import_fs3.default.readFileSync(pkgPath, "utf-8"));
+        if (import_fs2.default.existsSync(pkgPath)) {
+          const pkg = JSON.parse(import_fs2.default.readFileSync(pkgPath, "utf-8"));
           if (typeof pkg.packageManager === "string") {
             const name = pkg.packageManager.split("@")[0].trim();
             if (VALID_MANAGERS.includes(name)) {
@@ -26563,20 +26669,21 @@ var require_dist2 = __commonJS({
       } catch {
       }
       for (const { file, manager } of LOCKFILE_MANAGERS) {
-        if (import_fs3.default.existsSync(import_path2.default.join(cwd, file))) return manager;
+        if (import_fs2.default.existsSync(import_path2.default.join(cwd, file))) return manager;
       }
-      return "npm";
+      const monorepo = findWorkspaceRoot(cwd);
+      return monorepo === void 0 ? "npm" : detectPackageManager2(monorepo);
     }
     function getRunScriptCommand(manager, script) {
       return `${manager} run ${script}`;
     }
     var import_child_process = require("child_process");
-    var import_path22 = __toESM2(require("path"));
+    var import_path32 = __toESM2(require("path"));
     var import_tree_kill = __toESM2(require_tree_kill());
     function killProcessTree(pid) {
       if (process.platform === "win32") {
         const systemRoot = process.env.SystemRoot ?? process.env.windir ?? "C:\\Windows";
-        const taskkill = import_path22.default.join(systemRoot, "System32", "taskkill.exe");
+        const taskkill = import_path32.default.join(systemRoot, "System32", "taskkill.exe");
         (0, import_child_process.spawnSync)(taskkill, ["/pid", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
         return;
       }
@@ -26633,13 +26740,13 @@ var require_dist2 = __commonJS({
       }
     }
     function hasPackageJson(cwd = process.cwd()) {
-      return import_fs2.default.existsSync(import_path3.default.join(cwd, "package.json"));
+      return import_fs3.default.existsSync(import_path4.default.join(cwd, "package.json"));
     }
     function readScripts(cwd = process.cwd()) {
       try {
-        const pkgPath = import_path3.default.join(cwd, "package.json");
-        if (!import_fs2.default.existsSync(pkgPath)) return [];
-        const pkg = JSON.parse(import_fs2.default.readFileSync(pkgPath, "utf-8"));
+        const pkgPath = import_path4.default.join(cwd, "package.json");
+        if (!import_fs3.default.existsSync(pkgPath)) return [];
+        const pkg = JSON.parse(import_fs3.default.readFileSync(pkgPath, "utf-8"));
         if (typeof pkg.scripts !== "object" || pkg.scripts === null) return [];
         return Object.keys(pkg.scripts);
       } catch {
@@ -26648,9 +26755,9 @@ var require_dist2 = __commonJS({
     }
     function readScriptText(cwd, name) {
       try {
-        const pkgPath = import_path3.default.join(cwd, "package.json");
-        if (!import_fs2.default.existsSync(pkgPath)) return void 0;
-        const pkg = JSON.parse(import_fs2.default.readFileSync(pkgPath, "utf-8"));
+        const pkgPath = import_path4.default.join(cwd, "package.json");
+        if (!import_fs3.default.existsSync(pkgPath)) return void 0;
+        const pkg = JSON.parse(import_fs3.default.readFileSync(pkgPath, "utf-8"));
         const text = pkg?.scripts?.[name];
         return typeof text === "string" ? text : void 0;
       } catch {
@@ -26933,7 +27040,7 @@ var require_dist2 = __commonJS({
       }
       return { success: true, step: "none", output: "" };
     }
-    var import_fs32 = __toESM2(require("fs"));
+    var import_fs42 = __toESM2(require("fs"));
     var import_shared2 = require_dist();
     var MAX_FOCUSED_FILES = 10;
     var ANSI_RE2 = /\u001b\[[0-9;]*[A-Za-z]/g;
@@ -26961,7 +27068,7 @@ var require_dist2 = __commonJS({
         const resolved = (0, import_shared2.resolveInsideProject)(cwd, candidate);
         if (!resolved.ok) continue;
         try {
-          if (!import_fs32.default.statSync(resolved.absolutePath).isFile()) continue;
+          if (!import_fs42.default.statSync(resolved.absolutePath).isFile()) continue;
         } catch {
           continue;
         }
@@ -26991,38 +27098,38 @@ var require_dist2 = __commonJS({
       return findFailingTestFiles(cwd, result.output).length > 0;
     }
     var import_child_process2 = require("child_process");
-    var import_fs4 = __toESM2(require("fs"));
-    var import_path4 = __toESM2(require("path"));
+    var import_fs5 = __toESM2(require("fs"));
+    var import_path5 = __toESM2(require("path"));
     var MARKER_FILES = ["pyproject.toml", "setup.py", "setup.cfg", "Pipfile", "pytest.ini", "tox.ini"];
     function requirementsFiles(cwd) {
       try {
-        return import_fs4.default.readdirSync(cwd).filter((name) => /^requirements([-_.].+)?\.txt$/i.test(name));
+        return import_fs5.default.readdirSync(cwd).filter((name) => /^requirements([-_.].+)?\.txt$/i.test(name));
       } catch {
         return [];
       }
     }
     function isPythonProject(cwd = process.cwd()) {
-      return MARKER_FILES.some((file) => import_fs4.default.existsSync(import_path4.default.join(cwd, file))) || requirementsFiles(cwd).length > 0;
+      return MARKER_FILES.some((file) => import_fs5.default.existsSync(import_path5.default.join(cwd, file))) || requirementsFiles(cwd).length > 0;
     }
     function readText(file) {
       try {
-        return import_fs4.default.readFileSync(file, "utf-8");
+        return import_fs5.default.readFileSync(file, "utf-8");
       } catch {
         return "";
       }
     }
     function usesPytest(cwd = process.cwd()) {
-      const exists2 = (file) => import_fs4.default.existsSync(import_path4.default.join(cwd, file));
+      const exists2 = (file) => import_fs5.default.existsSync(import_path5.default.join(cwd, file));
       if (exists2("pytest.ini") || exists2("conftest.py") || exists2("tests/conftest.py") || exists2("test/conftest.py")) return true;
-      const pyproject = readText(import_path4.default.join(cwd, "pyproject.toml"));
+      const pyproject = readText(import_path5.default.join(cwd, "pyproject.toml"));
       if (/\[tool\.pytest/.test(pyproject) || /["']pytest(?![\w.-])/.test(pyproject) || /^\s*pytest\s*=/m.test(pyproject)) return true;
-      if (/^\[(?:tool:)?pytest\]/m.test(readText(import_path4.default.join(cwd, "setup.cfg")))) return true;
-      if (/^\[(?:tool:)?pytest\]/m.test(readText(import_path4.default.join(cwd, "tox.ini")))) return true;
-      if (/^\s*pytest\s*=/m.test(readText(import_path4.default.join(cwd, "Pipfile")))) return true;
-      return requirementsFiles(cwd).some((name) => /^\s*pytest(?![\w.-])/im.test(readText(import_path4.default.join(cwd, name))));
+      if (/^\[(?:tool:)?pytest\]/m.test(readText(import_path5.default.join(cwd, "setup.cfg")))) return true;
+      if (/^\[(?:tool:)?pytest\]/m.test(readText(import_path5.default.join(cwd, "tox.ini")))) return true;
+      if (/^\s*pytest\s*=/m.test(readText(import_path5.default.join(cwd, "Pipfile")))) return true;
+      return requirementsFiles(cwd).some((name) => /^\s*pytest(?![\w.-])/im.test(readText(import_path5.default.join(cwd, name))));
     }
     function runsPytest(python, cwd) {
-      const program = /[\\/]/.test(python) ? import_path4.default.resolve(cwd, python) : python;
+      const program = /[\\/]/.test(python) ? import_path5.default.resolve(cwd, python) : python;
       return (0, import_child_process2.spawnSync)(program, ["-m", "pytest", "--version"], { cwd, stdio: "ignore", timeout: 2e4 }).status === 0;
     }
     function runsPython(command) {
@@ -27033,8 +27140,8 @@ var require_dist2 = __commonJS({
       const platform = options.platform ?? process.platform;
       const works = options.works ?? runsPython;
       for (const folder of [".venv", "venv"]) {
-        const interpreter = platform === "win32" ? import_path4.default.join(folder, "Scripts", "python.exe") : import_path4.default.join(folder, "bin", "python");
-        if (import_fs4.default.existsSync(import_path4.default.join(cwd, interpreter))) return interpreter;
+        const interpreter = platform === "win32" ? import_path5.default.join(folder, "Scripts", "python.exe") : import_path5.default.join(folder, "bin", "python");
+        if (import_fs5.default.existsSync(import_path5.default.join(cwd, interpreter))) return interpreter;
       }
       return (platform === "win32" ? ["python", "py"] : ["python3", "python"]).find((command) => works(command));
     }
@@ -27045,10 +27152,10 @@ var require_dist2 = __commonJS({
       return { test: `${python} -m pytest` };
     }
     var import_child_process3 = require("child_process");
-    var import_fs5 = __toESM2(require("fs"));
-    var import_path5 = __toESM2(require("path"));
+    var import_fs6 = __toESM2(require("fs"));
+    var import_path6 = __toESM2(require("path"));
     function isGoProject(cwd = process.cwd()) {
-      return ["go.mod", "go.work"].some((file) => import_fs5.default.existsSync(import_path5.default.join(cwd, file)));
+      return ["go.mod", "go.work"].some((file) => import_fs6.default.existsSync(import_path6.default.join(cwd, file)));
     }
     function runsGo(command) {
       return (0, import_child_process3.spawnSync)(command, ["version"], { stdio: "ignore", timeout: 1e4 }).status === 0;
@@ -27059,10 +27166,10 @@ var require_dist2 = __commonJS({
       return { build: "go build ./...", test: "go test ./..." };
     }
     var import_child_process4 = require("child_process");
-    var import_fs6 = __toESM2(require("fs"));
-    var import_path6 = __toESM2(require("path"));
+    var import_fs7 = __toESM2(require("fs"));
+    var import_path7 = __toESM2(require("path"));
     function isRustProject(cwd = process.cwd()) {
-      return import_fs6.default.existsSync(import_path6.default.join(cwd, "Cargo.toml"));
+      return import_fs7.default.existsSync(import_path7.default.join(cwd, "Cargo.toml"));
     }
     function runsCargo(command) {
       return (0, import_child_process4.spawnSync)(command, ["--version"], { stdio: "ignore", timeout: 1e4 }).status === 0;
@@ -27073,11 +27180,11 @@ var require_dist2 = __commonJS({
       return { build: "cargo check", test: "cargo test" };
     }
     var import_child_process5 = require("child_process");
-    var import_fs7 = __toESM2(require("fs"));
-    var import_path7 = __toESM2(require("path"));
+    var import_fs8 = __toESM2(require("fs"));
+    var import_path8 = __toESM2(require("path"));
     var MAVEN_FILES = ["pom.xml"];
     var GRADLE_FILES = ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"];
-    var exists = (cwd, files) => files.some((file) => import_fs7.default.existsSync(import_path7.default.join(cwd, file)));
+    var exists = (cwd, files) => files.some((file) => import_fs8.default.existsSync(import_path8.default.join(cwd, file)));
     function isJavaProject(cwd = process.cwd()) {
       return exists(cwd, MAVEN_FILES) || exists(cwd, GRADLE_FILES);
     }
@@ -27094,7 +27201,7 @@ var require_dist2 = __commonJS({
     function launcher(tool, cwd, platform, works) {
       const windows = platform === "win32";
       const script = windows ? `${tool.wrapper}.${tool.name === "mvn" ? "cmd" : "bat"}` : tool.wrapper;
-      if (import_fs7.default.existsSync(import_path7.default.join(cwd, script))) {
+      if (import_fs8.default.existsSync(import_path8.default.join(cwd, script))) {
         const command = windows ? script : `./${script}`;
         if (works(command, cwd)) return command;
       }
@@ -153554,6 +153661,14 @@ var require_dist15 = __commonJS({
         reducer: (_, value) => value,
         default: () => void 0
       }),
+      /**
+       * The folder whose `.bugzerorc` applies when it is not `cwd`: for a package of a monorepo that has no settings
+       * of its own, the monorepo's root (undefined = `cwd`)
+       */
+      settingsDir: (0, import_langgraph.Annotation)({
+        reducer: (_, value) => value,
+        default: () => void 0
+      }),
       /** The project's own build, lint and test commands (undefined = its package.json scripts) */
       commands: (0, import_langgraph.Annotation)({
         reducer: (_, value) => value,
@@ -153960,12 +154075,12 @@ ${remainingNote(maxRequests - used)}`;
     }
     var import_shared32 = require_dist();
     var provider = (0, import_ai_provider.createProvider)();
-    function protectionFor(cwd) {
-      return (0, import_shared32.createProtectedPathRules)((0, import_config.getProtectionSettings)(cwd));
+    function protectionFor(cwd, settingsDir = cwd) {
+      return (0, import_shared32.createProtectedPathRules)((0, import_config.getProtectionSettings)(settingsDir));
     }
     function previewAnalysisPrompt(cwd, logs, options = {}) {
       return (0, import_prompts5.buildAnalysisPrompt)(logs, cwd, {
-        rules: protectionFor(cwd),
+        rules: protectionFor(cwd, options.settingsDir),
         toolRequests: options.toolRequests,
         onlyFiles: options.onlyFiles
       });
@@ -154005,7 +154120,7 @@ ${remainingNote(maxRequests - used)}`;
         }
         if (sent === 0) console.log(`
 [BugZero] Attempt ${attempt}/${state.maxAttempts} \u2014 asking AI\u2026`);
-        const result = await provider.invoke(prompt, { cwd: state.cwd, maxTokens: budget.maxReplyTokens });
+        const result = await provider.invoke(prompt, { cwd: state.settingsDir ?? state.cwd, maxTokens: budget.maxReplyTokens });
         sent++;
         modelUsed = result.model;
         const tokens = (0, import_shared32.countCallTokens)(state.maxTokens, prompt, result);
@@ -154022,7 +154137,7 @@ ${remainingNote(maxRequests - used)}`;
       const triage = async () => {
         const model = state.triageModel;
         if (!model) return void 0;
-        const files = (0, import_prompts5.listContextFiles)(state.logs, state.cwd, protectionFor(state.cwd));
+        const files = (0, import_prompts5.listContextFiles)(state.logs, state.cwd, protectionFor(state.cwd, state.settingsDir));
         if (files.length < import_prompts5.MIN_FILES_TO_TRIAGE) return void 0;
         const prompt = (0, import_prompts5.buildTriagePrompt)(state.logs, files);
         const used = () => state.promptTokens + state.completionTokens + spent.promptTokens + spent.completionTokens;
@@ -154035,7 +154150,7 @@ ${remainingNote(maxRequests - used)}`;
 [BugZero] Triage \u2014 asking ${model} which of ${files.length} files to show\u2026`);
         try {
           const result = await provider.invoke(prompt, {
-            cwd: state.cwd,
+            cwd: state.settingsDir ?? state.cwd,
             model,
             maxTokens: Math.min(budget.maxReplyTokens ?? TRIAGE_REPLY_TOKENS, TRIAGE_REPLY_TOKENS)
           });
@@ -154058,9 +154173,9 @@ ${remainingNote(maxRequests - used)}`;
       };
       const onlyFiles = await triage();
       const { reply, limitReached } = await runToolConversation({
-        prompt: previewAnalysisPrompt(state.cwd, state.logs, { toolRequests: maxRequests, onlyFiles }),
+        prompt: previewAnalysisPrompt(state.cwd, state.logs, { toolRequests: maxRequests, onlyFiles, settingsDir: state.settingsDir }),
         cwd: state.cwd,
-        rules: protectionFor(state.cwd),
+        rules: protectionFor(state.cwd, state.settingsDir),
         maxRequests,
         ask,
         onRequest: (summary, used) => console.log(`[BugZero] The AI asked to look further (request ${used} of ${maxRequests}): ${summary}`)
@@ -154104,7 +154219,7 @@ Any other files from that same suggestion were rolled back to keep the change at
       console.log(`[BugZero] Patching ${patches.length} file${patches.length === 1 ? "" : "s"}: ${fileList}`);
       console.log(`[BugZero] Reason:   ${explanation}`);
       if (state.approve) {
-        const preview = (0, import_patcher.previewPatches)(state.cwd, patches, { protection: protectionFor(state.cwd) });
+        const preview = (0, import_patcher.previewPatches)(state.cwd, patches, { protection: protectionFor(state.cwd, state.settingsDir) });
         if (!preview.success) return patchFailure(state, preview.error);
         const files = preview.changes.map((change) => change.filePath);
         const decision = await state.approve({
@@ -154127,7 +154242,7 @@ Any other files from that same suggestion were rolled back to keep the change at
       }
       const result = (0, import_patcher.applyPatches)(state.cwd, patches, {
         alreadyBackedUp: state.backedUpFiles,
-        protection: protectionFor(state.cwd)
+        protection: protectionFor(state.cwd, state.settingsDir)
       });
       if (!result.success) return patchFailure(state, result.error);
       for (const applied of result.applied) {
@@ -154256,7 +154371,7 @@ var require_dist16 = __commonJS({
       SUGGESTED: () => SUGGESTED,
       describeProject: () => describeProject,
       detectFramework: () => detectFramework,
-      detectPackageManager: () => import_analyzers5.detectPackageManager,
+      detectPackageManager: () => import_analyzers6.detectPackageManager,
       modelAccess: () => modelAccess,
       orchestrate: () => orchestrate,
       orchestrateAndFix: () => orchestrateAndFix2,
@@ -154269,6 +154384,7 @@ var require_dist16 = __commonJS({
       resolveTimeoutMs: () => resolveTimeoutMs,
       resolveTools: () => resolveTools,
       resolveTriageModel: () => resolveTriageModel,
+      resolveWorkspaceTarget: () => resolveWorkspaceTarget,
       suggestedModel: () => suggestedModel
     });
     module2.exports = __toCommonJS2(index_exports);
@@ -154591,7 +154707,8 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
     async function orchestrate(options = {}) {
       const cwd = options.cwd ?? process.cwd();
       const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
-      const project = projectCommands(cwd, (0, import_config.getLocalConfig)(cwd).commands);
+      const settingsDir = options.settingsDir ?? cwd;
+      const project = projectCommands(cwd, (0, import_config.getLocalConfig)(settingsDir).commands);
       assertProject(cwd, project.commands);
       announceCommands(project);
       const stepOptions = { timeoutMs, commands: project.commands };
@@ -154601,6 +154718,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         (0, import_analyzers3.runTests)(cwd, stepOptions)
       ]);
       await writeReport(cwd, "hunt", {
+        settingsDir,
         success: build.success && lint.success && test.success,
         build,
         lint,
@@ -154613,7 +154731,8 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       const cwd = options.cwd ?? process.cwd();
       const maxAttempts = resolveMaxAttempts(options.maxAttempts);
       const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
-      const config = (0, import_config.getLocalConfig)(cwd);
+      const settingsDir = options.settingsDir ?? cwd;
+      const config = (0, import_config.getLocalConfig)(settingsDir);
       const patience = resolvePatience(options.patience, config.patience);
       const focusTests = resolveFocusTests(options.focusTests, config.focusTests);
       const maxTokens = resolveMaxTokens(options.maxTokens, config.maxTokens);
@@ -154648,6 +154767,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
           return { success: true, attempts: 0, finalOutput: "" };
         }
         await writeReport(cwd, "rescue", {
+          settingsDir,
           success: true,
           attempts: 0,
           maxAttempts,
@@ -154666,12 +154786,16 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
           success: false,
           attempts: 0,
           finalOutput: pipelineResult.output,
-          promptPreview: (0, import_agents.previewAnalysisPrompt)(cwd, pipelineResult.output, { toolRequests: tools ? maxToolRequests : 0 })
+          promptPreview: (0, import_agents.previewAnalysisPrompt)(cwd, pipelineResult.output, {
+            toolRequests: tools ? maxToolRequests : 0,
+            ...settingsDir === cwd ? {} : { settingsDir }
+          })
         };
       }
       if (options.dryRun) {
         console.log("[BugZero] Dry-run mode \u2014 skipping AI fix.");
         const spend2 = await writeReport(cwd, "rescue", {
+          settingsDir,
           success: false,
           attempts: 0,
           maxAttempts,
@@ -154702,6 +154826,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         tools,
         maxToolRequests,
         triageModel,
+        settingsDir,
         commands,
         initialStep: pipelineResult.step
       });
@@ -154724,6 +154849,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
         completionTokens: finalState.completionTokens
       };
       const spend = await writeReport(cwd, "rescue", {
+        settingsDir,
         success: result.success,
         attempts: result.attempts,
         maxAttempts,
@@ -154761,6 +154887,7 @@ ${p.replace}
     async function writeReport(cwd, type, data) {
       let content = "";
       const provider = (0, import_ai_provider.createProvider)();
+      const settingsDir = data.settingsDir ?? cwd;
       const spend = { tokensUsed: data.tokensUsed ?? 0, tokensEstimated: data.tokensEstimated ?? false };
       const askForReport = async (prompt, announcement) => {
         const budget = (0, import_shared2.checkBudget)(data.maxTokens, spend.tokensUsed, prompt);
@@ -154769,7 +154896,7 @@ ${p.replace}
           throw new Error(budget.reason);
         }
         console.log(announcement);
-        const result = await provider.invoke(prompt, { cwd, maxTokens: budget.maxReplyTokens });
+        const result = await provider.invoke(prompt, { cwd: settingsDir, maxTokens: budget.maxReplyTokens });
         if (data.maxTokens === void 0) return result;
         const cost = (0, import_shared2.countCallTokens)(data.maxTokens, prompt, result);
         spend.tokensUsed += cost.promptTokens + cost.completionTokens;
@@ -154827,7 +154954,7 @@ ${logs}
             console.log("[BugZero] Calling AI to diagnose errors and write report...");
             const prompt = buildHuntDiagnosisPrompt({ build, lint, test });
             try {
-              const result = await provider.invoke(prompt, { cwd });
+              const result = await provider.invoke(prompt, { cwd: settingsDir });
               content = result.content;
               content += `
 
@@ -155002,6 +155129,45 @@ ${rawOutput}
       });
       return { framework: detectFramework(cwd), packageManager: projectPackageManager(cwd), kind: found?.kind, steps };
     }
+    var import_analyzers5 = require_dist2();
+    var import_fs4 = __toESM2(require("fs"));
+    var import_path4 = __toESM2(require("path"));
+    var SETTINGS_FILE = ".bugzerorc";
+    function normalizedFolder(text) {
+      return text.trim().replace(/\\/g, "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
+    }
+    function resolveWorkspaceTarget(root, selector) {
+      const wanted = selector.trim();
+      if (wanted === "") throw new Error("--workspace needs the name or folder of a package, such as --workspace @acme/web or --workspace packages/web.");
+      const packages = (0, import_analyzers5.discoverWorkspaces)(root);
+      if (packages === void 0) {
+        const parent = (0, import_analyzers5.findWorkspaceRoot)(root);
+        throw new Error(
+          parent === void 0 ? `--workspace needs a monorepo, and ${root} declares no workspaces (no pnpm-workspace.yaml, and no "workspaces" in package.json). Leave out --workspace, or point --path at the monorepo's root.` : `${root} is itself a package of the monorepo at ${parent}. Run BugZero from there with --path ${parent} --workspace <package>, or leave out --workspace.`
+        );
+      }
+      const folder = normalizedFolder(wanted);
+      const matches = packages.filter((candidate) => candidate.name === wanted || candidate.relativeDir === folder);
+      const found = [...new Set(matches)];
+      if (found.length > 1) {
+        throw new Error(`--workspace ${wanted} matches more than one package (${found.map((m) => `${m.name} in ${m.relativeDir}`).join(", ")}). Use the folder to pick one.`);
+      }
+      if (found.length === 0) {
+        const available = packages.length === 0 ? "its workspaces match no package" : `the packages are ${packages.map((p) => `${p.name} (${p.relativeDir})`).join(", ")}`;
+        throw new Error(`No package named or in the folder "${wanted}" in the monorepo at ${root}; ${available}.`);
+      }
+      const [target] = found;
+      const own = import_fs4.default.existsSync(import_path4.default.join(target.dir, SETTINGS_FILE));
+      const shared = !own && import_fs4.default.existsSync(import_path4.default.join(root, SETTINGS_FILE));
+      return {
+        root,
+        cwd: target.dir,
+        settingsDir: shared ? root : target.dir,
+        settingsFrom: own ? "package" : shared ? "root" : "none",
+        name: target.name,
+        relativeDir: target.relativeDir
+      };
+    }
     var import_ai_provider2 = require_dist11();
     var SERVICES = {
       anthropic: { service: "Anthropic", keyNames: ["ANTHROPIC_API_KEY"] },
@@ -155029,7 +155195,7 @@ ${rawOutput}
       openai: "gpt-6.2-sol",
       gemini: "gemini-3.8-flash"
     };
-    var import_analyzers5 = require_dist2();
+    var import_analyzers6 = require_dist2();
   }
 });
 

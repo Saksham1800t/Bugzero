@@ -65,6 +65,60 @@ describe("detectPackageManager", () => {
   });
 });
 
+describe("detectPackageManager in a monorepo", () => {
+  let root: string;
+  let pkgDir: string;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-pm-mono-test-"));
+    pkgDir = path.join(root, "packages", "a");
+    fs.mkdirSync(pkgDir, { recursive: true });
+    write(pkgDir, "package.json", JSON.stringify({ name: "a" }));
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it("uses pnpm for a package of a pnpm workspace, which has no lockfile of its own", () => {
+    write(root, "pnpm-workspace.yaml", "packages:\n  - 'packages/*'\n");
+    write(root, "pnpm-lock.yaml");
+
+    expect(detectPackageManager(pkgDir)).toBe("pnpm");
+  });
+
+  it("uses Yarn for a package of a Yarn workspace", () => {
+    write(root, "package.json", JSON.stringify({ name: "root", workspaces: ["packages/*"] }));
+    write(root, "yarn.lock");
+
+    expect(detectPackageManager(pkgDir)).toBe("yarn");
+  });
+
+  it("follows the packageManager field of the root", () => {
+    write(root, "package.json", JSON.stringify({ name: "root", packageManager: "bun@1.1.0", workspaces: ["packages/*"] }));
+
+    expect(detectPackageManager(pkgDir)).toBe("bun");
+  });
+
+  it("prefers what the package itself says", () => {
+    write(root, "pnpm-workspace.yaml", "packages:\n  - 'packages/*'\n");
+    write(pkgDir, "package.json", JSON.stringify({ name: "a", packageManager: "yarn@4.1.0" }));
+
+    expect(detectPackageManager(pkgDir)).toBe("yarn");
+    fs.rmSync(path.join(pkgDir, "package.json"));
+    write(pkgDir, "package.json", JSON.stringify({ name: "a" }));
+    write(pkgDir, "package-lock.json");
+    expect(detectPackageManager(pkgDir)).toBe("npm");
+  });
+
+  it("stays npm for a folder the workspaces do not list", () => {
+    write(root, "pnpm-workspace.yaml", "packages:\n  - 'apps/*'\n");
+    write(root, "pnpm-lock.yaml");
+
+    expect(detectPackageManager(pkgDir)).toBe("npm");
+  });
+});
+
 describe("getRunScriptCommand", () => {
   it.each([
     ["npm", "npm run build"],

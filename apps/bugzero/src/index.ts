@@ -19,7 +19,9 @@ import {
   resolvePatience,
   resolveTimeoutMs,
   resolveTriageModel,
+  resolveWorkspaceTarget,
   REPORT_FILENAME,
+  type WorkspaceTarget,
 } from "@opspilot/core";
 import { buildErrorJson, buildHuntJson, buildRescueJson } from "./json-output";
 import { createApprovalHandler } from "./approval";
@@ -58,6 +60,18 @@ function finish(exitCode: number, json?: unknown): void {
   process.stdout.write(`${JSON.stringify(json, null, 2)}\n`, () => process.exit(exitCode));
 }
 
+/** The lines that say a run is on one package of a monorepo, and whose settings it uses. */
+function workspaceLines(workspace: WorkspaceTarget | undefined): string[] {
+  if (!workspace) return [];
+  const lines = [`   Workspace:   ${workspace.name} (${workspace.relativeDir}), in the monorepo at ${workspace.root}`];
+  if (workspace.settingsFrom === "root") {
+    lines.push(`   Settings:    the monorepo's .bugzerorc (${workspace.relativeDir} has none)`);
+  } else if (workspace.settingsFrom === "package") {
+    lines.push(`   Settings:    the package's own .bugzerorc`);
+  }
+  return lines;
+}
+
 const program = new Command();
 
 program
@@ -70,6 +84,7 @@ program
   .command("hunt")
   .description("Run build, lint, and tests — report issues without modifying files")
   .option("-p, --path <dir>", "Path to the target project", ".")
+  .option("-w, --workspace <package>", "In a monorepo: work on one package, by its name or folder (--path is the monorepo's root)")
   .option("-t, --timeout <seconds>", TIMEOUT_DESCRIPTION)
   .option("--no-ai-report", "Do not contact an AI model: write the report with the raw logs only")
   .option("--json", JSON_DESCRIPTION)
@@ -77,7 +92,8 @@ program
     const json: boolean = opts.json === true;
     if (json) routeLogsToStderr();
     try {
-      const cwd = path.resolve(opts.path);
+      const workspace = opts.workspace === undefined ? undefined : resolveWorkspaceTarget(path.resolve(opts.path), opts.workspace);
+      const cwd = workspace?.cwd ?? path.resolve(opts.path);
       loadProjectEnv(cwd);
       const timeoutSeconds = parseTimeout(opts.timeout);
       const framework = detectFramework(cwd);
@@ -85,12 +101,13 @@ program
 
       console.log(`\n🔍 BugZero — Analyzing project`);
       console.log(`   Path:      ${cwd}`);
+      for (const line of workspaceLines(workspace)) console.log(line);
       console.log(`   Framework: ${framework}`);
       console.log(`   Package manager: ${packageManager}`);
       if (timeoutSeconds !== undefined) console.log(`   Timeout:   ${timeoutSeconds}s per command`);
       console.log();
 
-      const { build, lint, test } = await orchestrate({ cwd, timeoutSeconds, aiReport: opts.aiReport });
+      const { build, lint, test } = await orchestrate({ cwd, settingsDir: workspace?.settingsDir, timeoutSeconds, aiReport: opts.aiReport });
 
       console.log("── Pipeline Summary ───────────────────────────");
       const label = (r: { success: boolean; skipped?: boolean; disabled?: boolean; noCommand?: boolean }) => {
@@ -127,6 +144,7 @@ program
   .command("rescue")
   .description("Detect build failures and automatically apply AI-generated fixes")
   .option("-p, --path <dir>", "Path to the target project", ".")
+  .option("-w, --workspace <package>", "In a monorepo: work on one package, by its name or folder (--path is the monorepo's root)")
   .option("-n, --max-attempts <number>", "Maximum AI fix attempts", "3")
   .option("-t, --timeout <seconds>", TIMEOUT_DESCRIPTION)
   .option("--patience <n>", "Stop early after this many attempts in a row make no progress (default 2, 0 turns it off)")
@@ -146,7 +164,8 @@ program
     // stdout must hold only the JSON document or only the prompt, so progress logs go to stderr
     if (json || printPrompt) routeLogsToStderr();
     try {
-      const cwd = path.resolve(opts.path);
+      const workspace = opts.workspace === undefined ? undefined : resolveWorkspaceTarget(path.resolve(opts.path), opts.workspace);
+      const cwd = workspace?.cwd ?? path.resolve(opts.path);
       loadProjectEnv(cwd);
       const maxAttempts = resolveMaxAttempts(Number(opts.maxAttempts));
       const timeoutSeconds = parseTimeout(opts.timeout);
@@ -180,6 +199,7 @@ program
 
       console.log(`\n🤖 BugZero Fix`);
       console.log(`   Path:        ${cwd}`);
+      for (const line of workspaceLines(workspace)) console.log(line);
       console.log(`   Framework:   ${framework}`);
       console.log(`   Package manager: ${packageManager}`);
       console.log(`   Max attempts: ${maxAttempts}`);
@@ -193,6 +213,7 @@ program
 
       const result = await orchestrateAndFix({
         cwd,
+        settingsDir: workspace?.settingsDir,
         maxAttempts,
         dryRun,
         timeoutSeconds,

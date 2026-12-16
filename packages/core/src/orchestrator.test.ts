@@ -859,6 +859,86 @@ describe("custom commands", () => {
   });
 });
 
+describe("settings kept in another folder (a package of a monorepo)", () => {
+  let rootDir: string;
+  let packageDir: string;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-settings-dir-test-"));
+    packageDir = path.join(rootDir, "packages", "a");
+    fs.mkdirSync(packageDir, { recursive: true });
+    fs.writeFileSync(path.join(packageDir, "package.json"), JSON.stringify({ name: "a" }));
+    mockRunValidationPipeline.mockResolvedValue({ success: false, step: "build", output: "error: broken" });
+    mockRunRepairWorkflow.mockResolvedValue({ success: true, attempts: 1, logs: "", promptTokens: 0, completionTokens: 0 });
+    mockInvoke.mockResolvedValue({ content: "AI REPORT", model: "m" });
+    mockPreviewAnalysisPrompt.mockReturnValue("PROMPT");
+    mockRunBuild.mockResolvedValue({ success: true, output: "" });
+    mockRunLint.mockResolvedValue({ success: true, output: "" });
+    mockRunTests.mockResolvedValue({ success: true, output: "" });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(rootDir, { recursive: true, force: true });
+  });
+
+  const rootSettings = (config: object) => fs.writeFileSync(path.join(rootDir, ".bugzerorc"), JSON.stringify(config));
+
+  it("rescue reads its settings there, and passes the folder on so the model and protect list come from it too", async () => {
+    rootSettings({ tools: true, maxToolRequests: 7, commands: { build: "make" } });
+
+    await orchestrateAndFix({ cwd: packageDir, settingsDir: rootDir });
+
+    expect(mockRunRepairWorkflow.mock.calls[0][0]).toMatchObject({ cwd: packageDir, settingsDir: rootDir, tools: true, maxToolRequests: 7 });
+    expect(mockRunValidationPipeline).toHaveBeenCalledWith(packageDir, { timeoutMs: undefined, commands: { build: "make" } });
+  });
+
+  it("rescue asks the model for its report using the settings folder, so the right model answers", async () => {
+    rootSettings({});
+
+    await orchestrateAndFix({ cwd: packageDir, settingsDir: rootDir });
+
+    expect(mockInvoke).toHaveBeenCalled();
+    for (const call of mockInvoke.mock.calls) expect(call[1].cwd).toBe(rootDir);
+  });
+
+  it("hunt reads its commands there, runs them in the package, and writes the report in the package", async () => {
+    rootSettings({ commands: { build: "make", lint: false } });
+
+    await orchestrate({ cwd: packageDir, settingsDir: rootDir, aiReport: false });
+
+    expect(mockRunBuild).toHaveBeenCalledWith(packageDir, { timeoutMs: undefined, commands: { build: "make", lint: false } });
+    expect(fs.existsSync(path.join(packageDir, REPORT_FILENAME))).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, REPORT_FILENAME))).toBe(false);
+  });
+
+  it("--print-prompt previews the prompt with the settings folder", async () => {
+    rootSettings({});
+
+    await orchestrateAndFix({ cwd: packageDir, settingsDir: rootDir, printPrompt: true });
+
+    expect(mockPreviewAnalysisPrompt).toHaveBeenCalledWith(packageDir, "error: broken", { toolRequests: 0, settingsDir: rootDir });
+  });
+
+  it("changes nothing when no other folder is named", async () => {
+    fs.writeFileSync(path.join(packageDir, ".bugzerorc"), JSON.stringify({ tools: true }));
+
+    await orchestrateAndFix({ cwd: packageDir });
+
+    expect(mockRunRepairWorkflow.mock.calls[0][0]).toMatchObject({ settingsDir: packageDir, tools: true });
+    for (const call of mockInvoke.mock.calls) expect(call[1].cwd).toBe(packageDir);
+  });
+
+  it("stops before anything runs when the settings there cannot be used", async () => {
+    fs.writeFileSync(path.join(rootDir, ".bugzerorc"), "{ not json");
+
+    await expect(orchestrateAndFix({ cwd: packageDir, settingsDir: rootDir })).rejects.toThrow("is not valid JSON");
+    expect(mockRunValidationPipeline).not.toHaveBeenCalled();
+  });
+});
+
 describe("a settings file that cannot be used", () => {
   let projectDir: string;
 

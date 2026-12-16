@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { findWorkspaceRoot } from "./workspaces";
 
 export type PackageManager = "npm" | "pnpm" | "yarn" | "bun";
 
@@ -22,6 +23,9 @@ const LOCKFILE_MANAGERS: { file: string; manager: PackageManager }[] = [
  * Priority: an explicit `"packageManager"` field in package.json (the
  * Corepack convention, and the most authoritative signal) first, then
  * lockfile/workspace-file presence, then npm as the default.
+ *
+ * A package inside a monorepo has no lockfile of its own, so when nothing in its folder says, the monorepo's root
+ * answers for it: a package of a pnpm workspace is run with pnpm, not npm.
  */
 export function detectPackageManager(cwd: string = process.cwd()): PackageManager {
   try {
@@ -43,7 +47,8 @@ export function detectPackageManager(cwd: string = process.cwd()): PackageManage
     if (fs.existsSync(path.join(cwd, file))) return manager;
   }
 
-  return "npm";
+  const monorepo = findWorkspaceRoot(cwd);
+  return monorepo === undefined ? "npm" : detectPackageManager(monorepo);
 }
 
 /** Builds the command to run a package.json script with the given package manager. */

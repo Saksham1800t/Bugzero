@@ -55,6 +55,13 @@ After the run, one more call writes `bugzero-report.md`. It contains the root ca
 search and replace text of the patches (when the fix worked), or the unresolved error output, shortened to about
 20,000 characters (when it did not).
 
+## In a monorepo
+
+`bugzero hunt` and `rescue` with `--workspace <package>` work on one package of a monorepo. Everything above applies to
+that package's folder: the error output and the files sent come from inside it, and a file an error names in another
+package, or at the monorepo's root, is never read or sent. The one thing taken from outside the package is its
+settings: the monorepo root's `.bugzerorc`, when the package has none of its own.
+
 ## With --triage-model
 
 `bugzero rescue --triage-model <model>`, or `"triageModel"` in `.bugzerorc`, adds one small request before each

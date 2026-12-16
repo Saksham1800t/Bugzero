@@ -149,6 +149,14 @@ export const GraphState = Annotation.Root({
     reducer: (_, value) => value,
     default: () => undefined,
   }),
+  /**
+   * The folder whose `.bugzerorc` applies when it is not `cwd`: for a package of a monorepo that has no settings
+   * of its own, the monorepo's root (undefined = `cwd`)
+   */
+  settingsDir: Annotation<string | undefined>({
+    reducer: (_, value) => value,
+    default: () => undefined,
+  }),
   /** The project's own build, lint and test commands (undefined = its package.json scripts) */
   commands: Annotation<StepCommands | undefined>({
     reducer: (_, value) => value,

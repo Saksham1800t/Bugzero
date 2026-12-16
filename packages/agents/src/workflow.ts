@@ -31,9 +31,12 @@ import {
 
 const provider = createProvider();
 
-/** Which files must not be edited, or shown to the model, in this project (built-in list plus .bugzerorc). */
-function protectionFor(cwd: string) {
-  return createProtectedPathRules(getProtectionSettings(cwd));
+/**
+ * Which files must not be edited, or shown to the model, in this project (built-in list plus .bugzerorc).
+ * `settingsDir` is where that .bugzerorc is, when it is not the project's own folder.
+ */
+function protectionFor(cwd: string, settingsDir: string = cwd) {
+  return createProtectedPathRules(getProtectionSettings(settingsDir));
 }
 
 /**
@@ -44,10 +47,10 @@ function protectionFor(cwd: string) {
 export function previewAnalysisPrompt(
   cwd: string,
   logs: string,
-  options: { toolRequests?: number; onlyFiles?: readonly string[] } = {}
+  options: { toolRequests?: number; onlyFiles?: readonly string[]; settingsDir?: string } = {}
 ): string {
   return buildAnalysisPrompt(logs, cwd, {
-    rules: protectionFor(cwd),
+    rules: protectionFor(cwd, options.settingsDir),
     toolRequests: options.toolRequests,
     onlyFiles: options.onlyFiles,
   });
@@ -98,7 +101,7 @@ async function analyzeNode(state: typeof GraphState.State) {
     }
 
     if (sent === 0) console.log(`\n[BugZero] Attempt ${attempt}/${state.maxAttempts} — asking AI…`);
-    const result = await provider.invoke(prompt, { cwd: state.cwd, maxTokens: budget.maxReplyTokens });
+    const result = await provider.invoke(prompt, { cwd: state.settingsDir ?? state.cwd, maxTokens: budget.maxReplyTokens });
     sent++;
     modelUsed = result.model;
 
@@ -123,7 +126,7 @@ async function analyzeNode(state: typeof GraphState.State) {
     const model = state.triageModel;
     if (!model) return undefined;
 
-    const files = listContextFiles(state.logs, state.cwd, protectionFor(state.cwd));
+    const files = listContextFiles(state.logs, state.cwd, protectionFor(state.cwd, state.settingsDir));
     if (files.length < MIN_FILES_TO_TRIAGE) return undefined;
 
     const prompt = buildTriagePrompt(state.logs, files);
@@ -137,7 +140,7 @@ async function analyzeNode(state: typeof GraphState.State) {
     console.log(`\n[BugZero] Triage — asking ${model} which of ${files.length} files to show…`);
     try {
       const result = await provider.invoke(prompt, {
-        cwd: state.cwd,
+        cwd: state.settingsDir ?? state.cwd,
         model,
         maxTokens: Math.min(budget.maxReplyTokens ?? TRIAGE_REPLY_TOKENS, TRIAGE_REPLY_TOKENS),
       });
@@ -163,9 +166,9 @@ async function analyzeNode(state: typeof GraphState.State) {
   const onlyFiles = await triage();
 
   const { reply, limitReached } = await runToolConversation({
-    prompt: previewAnalysisPrompt(state.cwd, state.logs, { toolRequests: maxRequests, onlyFiles }),
+    prompt: previewAnalysisPrompt(state.cwd, state.logs, { toolRequests: maxRequests, onlyFiles, settingsDir: state.settingsDir }),
     cwd: state.cwd,
-    rules: protectionFor(state.cwd),
+    rules: protectionFor(state.cwd, state.settingsDir),
     maxRequests,
     ask,
     onRequest: (summary, used) =>
@@ -218,7 +221,7 @@ async function applyFixNode(state: typeof GraphState.State) {
 
   if (state.approve) {
     // Work out exactly what would be written, without writing it, and let the person decide.
-    const preview = previewPatches(state.cwd, patches, { protection: protectionFor(state.cwd) });
+    const preview = previewPatches(state.cwd, patches, { protection: protectionFor(state.cwd, state.settingsDir) });
     if (!preview.success) return patchFailure(state, preview.error);
 
     const files = preview.changes.map((change) => change.filePath);
@@ -241,7 +244,7 @@ async function applyFixNode(state: typeof GraphState.State) {
 
   const result = applyPatches(state.cwd, patches, {
     alreadyBackedUp: state.backedUpFiles,
-    protection: protectionFor(state.cwd),
+    protection: protectionFor(state.cwd, state.settingsDir),
   });
   if (!result.success) return patchFailure(state, result.error);
 
@@ -388,6 +391,11 @@ export interface RepairInput {
    * It is sent the errors and those file names, never the files. Not given: every file is shown.
    */
   triageModel?: string;
+  /**
+   * The folder whose `.bugzerorc` applies, when it is not `cwd`: the model, the protect and allow lists are read
+   * from there. Files are still read and changed only inside `cwd`.
+   */
+  settingsDir?: string;
   /** The project's own build, lint and test commands; steps not listed run their package.json script */
   commands?: StepCommands;
   /** Which step the starting failure came from; lets the very first attempt be compared with it */
