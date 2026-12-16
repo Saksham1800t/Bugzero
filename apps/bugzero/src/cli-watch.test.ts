@@ -79,6 +79,9 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero watch", () => {
     expect(watching.output()).toContain("state.txt is still broken");
     expect(watching.output()).toContain("Nothing is sent to an AI model");
 
+    // On macOS a change made in the first instant after a watch starts can be missed, so let it settle.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
     fs.writeFileSync(path.join(dir, "state.txt"), "fixed\n");
 
     await watching.until(/state\.txt changed, checking/);

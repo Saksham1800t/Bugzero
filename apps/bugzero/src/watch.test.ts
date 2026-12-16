@@ -317,7 +317,7 @@ describe("watchProject", () => {
   });
 });
 
-describe("watchDirectory (the real file system)", () => {
+describe("watchDirectory (the real file system)", { timeout: 30_000 }, () => {
   let root: string;
   let changes: string[];
   let watcher: { close(): void } | undefined;
@@ -336,7 +336,14 @@ describe("watchDirectory (the real file system)", () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 
-  const begin = () => (watcher = watchDirectory(root, (relative) => changes.push(String(relative).replace(/\\/g, "/")), () => {}));
+  /**
+   * Starts watching and gives the operating system a moment to be ready: on macOS a change made in the first instant
+   * after a watch starts can be missed, which is how it behaves for anything, not a fault of the watching here.
+   */
+  const begin = async () => {
+    watcher = watchDirectory(root, (relative) => changes.push(String(relative).replace(/\\/g, "/")), () => {});
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  };
   /** Waits (really) until something has been heard, or a few seconds pass. */
   async function heard(match: (relative: string) => boolean, seconds = 8) {
     for (let waited = 0; waited < seconds * 1000; waited += 50) {
@@ -347,7 +354,7 @@ describe("watchDirectory (the real file system)", () => {
   }
 
   it("hears a change to a file in a folder of the project", async () => {
-    begin();
+    await begin();
 
     fs.writeFileSync(path.join(root, "src", "a.ts"), "export {};");
 
@@ -355,7 +362,7 @@ describe("watchDirectory (the real file system)", () => {
   });
 
   it("hears a change to a file in the root", async () => {
-    begin();
+    await begin();
 
     fs.writeFileSync(path.join(root, "package.json"), "{}");
 
@@ -363,7 +370,7 @@ describe("watchDirectory (the real file system)", () => {
   });
 
   it("hears a file in a folder made after it started", async () => {
-    begin();
+    await begin();
     fs.mkdirSync(path.join(root, "src", "later"));
     expect(await heard((relative) => relative === "src/later")).toBe(true);
     // The new folder has to be watched before a file in it is heard; give it a moment, then write.
@@ -375,7 +382,7 @@ describe("watchDirectory (the real file system)", () => {
   });
 
   it("does not hear node_modules, build output or the report", async () => {
-    begin();
+    await begin();
 
     fs.writeFileSync(path.join(root, "node_modules", "x.js"), "x");
     fs.writeFileSync(path.join(root, "dist", "out.js"), "x");
@@ -387,7 +394,7 @@ describe("watchDirectory (the real file system)", () => {
   });
 
   it("stops hearing once closed", async () => {
-    begin();
+    await begin();
     watcher?.close();
 
     fs.writeFileSync(path.join(root, "src", "a.ts"), "export {};");
