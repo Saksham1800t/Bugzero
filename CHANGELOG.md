@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.79] - 2026-12-16
+
 ### Added
 
 - **Work on one package of a monorepo.** `bugzero hunt` and `bugzero rescue` accept `--workspace <package>` (`-w`),
