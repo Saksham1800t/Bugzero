@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "replies": [
+    {
+      "content": {
+        "rootCause": "`greeting` does not await `fetchUser`, so `user` is a promise and `user.name` is undefined.",
+        "explanation": "Await the promise before reading the name.",
+        "patches": [
+          {
+            "filePath": "src/users.js",
+            "search": "const user = fetchUser(id);",
+            "replace": "const user = await fetchUser(id);"
+          }
+        ]
+      }
+    },
+    {
+      "content": "# BugZero Rescue Report\n\nThe test failed because `fetchUser` was not awaited. Adding `await` fixes the greeting, and the tests pass.\n"
+    }
+  ]
+}

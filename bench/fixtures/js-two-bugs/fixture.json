@@ -1,0 +1,14 @@
+{
+  "id": "js-two-bugs",
+  "title": "Two bugs in a row: the second shows once the first is fixed",
+  "language": "javascript",
+  "description": "The build first fails on a misspelled variable in `label.js`. Once that is fixed it fails again, because `cart.js` ignores the quantity of each item. Two recorded fixes are needed.",
+  "fails": {
+    "step": "build",
+    "contains": "ReferenceError: txt is not defined"
+  },
+  "fixes": [
+    "src/label.js",
+    "src/cart.js"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "replies": [
+    {
+      "content": {
+        "rootCause": "`src/build.js` requires `./utils/slug`, but the module is `src/utils/slugify.js`.",
+        "explanation": "Pointed the require at the real file name.",
+        "patches": [
+          {
+            "filePath": "src/build.js",
+            "search": "require(\"./utils/slug\")",
+            "replace": "require(\"./utils/slugify\")"
+          }
+        ]
+      }
+    },
+    {
+      "content": "# BugZero Rescue Report\n\nNode could not find `./utils/slug`. The require now names `./utils/slugify`, and the build passes.\n"
+    }
+  ]
+}

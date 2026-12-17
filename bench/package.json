@@ -1,0 +1,10 @@
+{
+  "name": "@opspilot/bench",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Broken sample projects with recorded model replies, to check BugZero's repair loop offline",
+  "dependencies": {
+    "@opspilot/ai-provider": "workspace:*",
+    "@opspilot/core": "workspace:*"
+  }
+}

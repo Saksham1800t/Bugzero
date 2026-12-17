@@ -35,6 +35,18 @@ export interface Providers {
   openrouter?: AIProvider;
 }
 
+let override: AIProvider | undefined;
+
+/**
+ * Makes every provider `createProvider` has made, and will make, answer from `provider` instead of the service its
+ * model belongs to, until it is called again with nothing. For the benchmark and for tests that replay recorded
+ * replies; nothing on the command line or in a settings file reaches it. It is looked at on each request, so it
+ * works for a provider that was made before it was set.
+ */
+export function overrideProvider(provider: AIProvider | undefined): void {
+  override = provider;
+}
+
 /**
  * The provider BugZero uses: it reads the model from the project's .bugzerorc on each request and hands the
  * request to the service that model belongs to. `providers` is for tests; each service is set up on first use.
@@ -48,6 +60,7 @@ export function createProvider(providers: Providers = {}): AIProvider {
 
   return {
     invoke(prompt: string, options?: InvokeOptions): Promise<InvokeResult> {
+      if (override) return override.invoke(prompt, options);
       const service = providerFor(modelFor(options));
       if (service === "anthropic") {
         anthropic ??= new AnthropicProvider();

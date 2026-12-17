@@ -9,6 +9,14 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Benchmark fixtures** (development only, not in the npm package). The `bench/` folder has six small broken
+  projects, each with the replies a model would give to fix it, and a replay provider
+  (`packages/ai-provider/src/replay.ts`) that answers from them. The tests check that each project fails the same way
+  every time and that replaying its replies repairs it, offline and with no API key. The replies were written by hand;
+  they are not a measure of any model. See `bench/README.md`.
+
 ## [0.0.83] - 2026-12-17
 
 ### Added

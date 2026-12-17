@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "replies": [
+    {
+      "content": {
+        "rootCause": "`config.json` has a trailing comma after the last value, which is not valid JSON.",
+        "explanation": "Removed the trailing comma.",
+        "patches": [
+          {
+            "filePath": "config.json",
+            "search": "\"retries\": 3,}",
+            "replace": "\"retries\": 3}"
+          }
+        ]
+      }
+    },
+    {
+      "content": "# BugZero Rescue Report\n\n`JSON.parse` rejected `config.json` because of a trailing comma. It was removed, and the build passes.\n"
+    }
+  ]
+}

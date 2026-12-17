@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "replies": [
+    {
+      "content": {
+        "rootCause": "`label` uses `txt`, but its parameter is called `text`.",
+        "explanation": "Used the parameter name.",
+        "patches": [
+          {
+            "filePath": "src/label.js",
+            "search": "txt.toUpperCase()",
+            "replace": "text.toUpperCase()"
+          }
+        ]
+      }
+    },
+    {
+      "content": {
+        "rootCause": "`total` adds up the prices and ignores how many of each item there are.",
+        "explanation": "Multiplied each price by its quantity.",
+        "patches": [
+          {
+            "filePath": "src/cart.js",
+            "search": "sum + item.price,",
+            "replace": "sum + item.price * item.qty,"
+          }
+        ]
+      }
+    },
+    {
+      "content": "# BugZero Rescue Report\n\nTwo bugs were fixed in two attempts: a misspelled variable in `label.js`, and a total in `cart.js` that ignored quantities.\n"
+    }
+  ]
+}

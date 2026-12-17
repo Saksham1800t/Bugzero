@@ -1,0 +1,13 @@
+{
+  "id": "js-failing-test",
+  "title": "An off-by-one in a function a test covers",
+  "language": "javascript",
+  "description": "`paginate` treats pages as 0-based, but its callers and its test count from 1, so the first page comes back empty or shifted.",
+  "fails": {
+    "step": "test",
+    "contains": "returns the first page"
+  },
+  "fixes": [
+    "src/paginate.js"
+  ]
+}

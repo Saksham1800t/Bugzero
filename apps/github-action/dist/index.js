@@ -151401,14 +151401,19 @@ var require_dist11 = __commonJS({
       OllamaProvider: () => OllamaProvider,
       OpenAIProvider: () => OpenAIProvider,
       OpenRouterProvider: () => OpenRouterProvider,
+      REPLAY_TAPE_VERSION: () => REPLAY_TAPE_VERSION,
+      ReplayProvider: () => ReplayProvider,
       createProvider: () => createProvider,
       getAnthropicErrorHints: () => getAnthropicErrorHints,
       getErrorHints: () => getErrorHints,
       getGeminiErrorHints: () => getGeminiErrorHints,
       getOllamaErrorHints: () => getOllamaErrorHints,
       getOpenAIErrorHints: () => getOpenAIErrorHints,
+      loadTape: () => loadTape,
       modelFor: () => modelFor,
       ollamaAddress: () => ollamaAddress,
+      overrideProvider: () => overrideProvider,
+      parseTape: () => parseTape,
       providerFor: () => providerFor,
       resolveModel: () => resolveModel
     });
@@ -152009,6 +152014,10 @@ var require_dist11 = __commonJS({
       if (model.startsWith("gemini-")) return "gemini";
       return OPENAI_MODEL.test(model) ? "openai" : "openrouter";
     }
+    var override;
+    function overrideProvider(provider) {
+      override = provider;
+    }
     function createProvider(providers = {}) {
       let anthropic = providers.anthropic;
       let gemini = providers.gemini;
@@ -152017,6 +152026,7 @@ var require_dist11 = __commonJS({
       let openrouter = providers.openrouter;
       return {
         invoke(prompt, options) {
+          if (override) return override.invoke(prompt, options);
           const service = providerFor(modelFor(options));
           if (service === "anthropic") {
             anthropic ??= new AnthropicProvider();
@@ -152039,6 +152049,101 @@ var require_dist11 = __commonJS({
         }
       };
     }
+    var import_fs22 = __toESM2(require("fs"));
+    var REPLAY_TAPE_VERSION = 1;
+    var isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+    var isCount = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0;
+    function parseTape(value, source = "The tape") {
+      if (!isObject(value)) throw new Error(`${source} must be a JSON object with "version" and "replies".`);
+      if (value.version !== REPLAY_TAPE_VERSION) {
+        throw new Error(`${source} has version ${JSON.stringify(value.version)}, but only version ${REPLAY_TAPE_VERSION} is supported.`);
+      }
+      if (!Array.isArray(value.replies)) throw new Error(`${source} must have a "replies" list.`);
+      const replies = value.replies.map((reply, index) => {
+        const where = `${source}, reply ${index + 1}`;
+        if (!isObject(reply)) throw new Error(`${where}: must be an object with "content".`);
+        const { content, model, usage, truncated } = reply;
+        if (typeof content !== "string" && !isObject(content) && !Array.isArray(content)) {
+          throw new Error(`${where}: "content" must be text, an object or a list.`);
+        }
+        if (model !== void 0 && (typeof model !== "string" || model === "")) {
+          throw new Error(`${where}: "model" must be a name.`);
+        }
+        if (truncated !== void 0 && typeof truncated !== "boolean") throw new Error(`${where}: "truncated" must be true or false.`);
+        let checkedUsage;
+        if (usage !== void 0) {
+          if (!isObject(usage) || !isCount(usage.prompt_tokens) || !isCount(usage.completion_tokens)) {
+            throw new Error(`${where}: "usage" must give "prompt_tokens" and "completion_tokens" as numbers.`);
+          }
+          if (usage.total_tokens !== void 0 && !isCount(usage.total_tokens)) {
+            throw new Error(`${where}: "usage.total_tokens" must be a number.`);
+          }
+          checkedUsage = {
+            prompt_tokens: usage.prompt_tokens,
+            completion_tokens: usage.completion_tokens,
+            ...usage.total_tokens === void 0 ? {} : { total_tokens: usage.total_tokens }
+          };
+        }
+        return {
+          content,
+          ...model === void 0 ? {} : { model },
+          ...checkedUsage ? { usage: checkedUsage } : {},
+          ...truncated === void 0 ? {} : { truncated }
+        };
+      });
+      return { version: REPLAY_TAPE_VERSION, replies };
+    }
+    function loadTape(file) {
+      let text;
+      try {
+        text = import_fs22.default.readFileSync(file, "utf8");
+      } catch (error) {
+        throw new Error(`Could not read the tape ${file}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      let value;
+      try {
+        value = JSON.parse(text);
+      } catch (error) {
+        throw new Error(`The tape ${file} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      return parseTape(value, `The tape ${file}`);
+    }
+    var ReplayProvider = class {
+      constructor(tape) {
+        this.tape = tape;
+      }
+      tape;
+      /** Every request made so far, including one that found no reply left */
+      calls = [];
+      position = 0;
+      /** How many recorded replies have not been used yet */
+      get remaining() {
+        return this.tape.replies.length - this.position;
+      }
+      async invoke(prompt, options = {}) {
+        this.calls.push({ prompt, options: { ...options } });
+        const recorded = this.tape.replies[this.position];
+        if (recorded === void 0) {
+          const count = this.tape.replies.length;
+          throw new Error(
+            `The replay ran out of recorded replies: it has ${count}, and request ${this.calls.length} was just made.`
+          );
+        }
+        this.position++;
+        return {
+          content: typeof recorded.content === "string" ? recorded.content : JSON.stringify(recorded.content),
+          model: recorded.model ?? "replay",
+          ...recorded.usage ? {
+            usage: {
+              prompt_tokens: recorded.usage.prompt_tokens,
+              completion_tokens: recorded.usage.completion_tokens,
+              total_tokens: recorded.usage.total_tokens ?? recorded.usage.prompt_tokens + recorded.usage.completion_tokens
+            }
+          } : {},
+          ...recorded.truncated ? { truncated: true } : {}
+        };
+      }
+    };
   }
 });
 

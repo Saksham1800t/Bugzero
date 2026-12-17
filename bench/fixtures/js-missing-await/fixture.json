@@ -1,0 +1,13 @@
+{
+  "id": "js-missing-await",
+  "title": "A promise used without await",
+  "language": "javascript",
+  "description": "`greeting` reads a property of the promise that `fetchUser` returns instead of awaiting it, so the greeting says `undefined`.",
+  "fails": {
+    "step": "test",
+    "contains": "Hello, undefined!"
+  },
+  "fixes": [
+    "src/users.js"
+  ]
+}

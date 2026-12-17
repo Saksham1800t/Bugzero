@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "replies": [
+    {
+      "content": {
+        "rootCause": "`paginate` computes the start index as `page * size`, which is right for 0-based pages, but pages are numbered from 1.",
+        "explanation": "Subtract 1 from the page number before computing the start index.",
+        "patches": [
+          {
+            "filePath": "src/paginate.js",
+            "search": "const start = page * size;",
+            "replace": "const start = (page - 1) * size;"
+          }
+        ]
+      }
+    },
+    {
+      "content": "# BugZero Rescue Report\n\nThe tests failed because `paginate` used 0-based page numbers. The start index is now `(page - 1) * size`, and the tests pass.\n"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "id": "js-reference-error",
+  "title": "A misspelled variable name",
+  "language": "javascript",
+  "description": "A price formatter uses `curency` where the parameter is called `currency`, so the build script throws a ReferenceError.",
+  "fails": {
+    "step": "build",
+    "contains": "ReferenceError: curency is not defined"
+  },
+  "fixes": [
+    "src/price.js"
+  ]
+}

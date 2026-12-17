@@ -1,0 +1,13 @@
+{
+  "id": "js-wrong-import-path",
+  "title": "A require() that points at the wrong file name",
+  "language": "javascript",
+  "description": "The build script requires `./utils/slug`, but the file is called `slugify.js`, so Node cannot find the module.",
+  "fails": {
+    "step": "build",
+    "contains": "Cannot find module './utils/slug'"
+  },
+  "fixes": [
+    "src/build.js"
+  ]
+}

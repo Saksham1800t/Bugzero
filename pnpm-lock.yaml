@@ -96,6 +96,15 @@ importers:
         specifier: ^8.5.1
         version: 8.5.1(postcss@8.5.28)(typescript@6.0.3)
 
+  bench:
+    dependencies:
+      '@opspilot/ai-provider':
+        specifier: workspace:*
+        version: link:../packages/ai-provider
+      '@opspilot/core':
+        specifier: workspace:*
+        version: link:../packages/core
+
   packages/agents:
     dependencies:
       '@langchain/core':

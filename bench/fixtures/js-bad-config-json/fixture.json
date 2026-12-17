@@ -1,0 +1,13 @@
+{
+  "id": "js-bad-config-json",
+  "title": "A trailing comma in a JSON config file",
+  "language": "javascript",
+  "description": "`config.json` ends its last value with a comma, which JSON does not allow, so the build script cannot read it.",
+  "fails": {
+    "step": "build",
+    "contains": "SyntaxError"
+  },
+  "fixes": [
+    "config.json"
+  ]
+}

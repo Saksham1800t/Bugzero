@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "replies": [
+    {
+      "content": {
+        "rootCause": "`formatPrice` refers to `curency`, which is not defined: the parameter is spelled `currency`.",
+        "explanation": "Corrected the misspelled variable in the template string.",
+        "patches": [
+          {
+            "filePath": "src/price.js",
+            "search": "${curency}",
+            "replace": "${currency}"
+          }
+        ]
+      }
+    },
+    {
+      "content": "# BugZero Rescue Report\n\nThe build failed with a ReferenceError for `curency`. The variable was renamed to `currency`, and the build now passes.\n"
+    }
+  ]
+}

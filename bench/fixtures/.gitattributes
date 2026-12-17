@@ -1,0 +1,2 @@
+# The recorded patches match exact text, so every file must have the same line endings on every machine.
+* text eol=lf
