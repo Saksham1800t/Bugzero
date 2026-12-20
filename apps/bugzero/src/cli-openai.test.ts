@@ -51,7 +51,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with an OpenAI model", () => {
   it("hunt sends its report to OpenAI with the model from .bugzerorc, and writes the reply into the report", async () => {
     const server = await fake();
 
-    const result = await bugzero(["hunt"], { OPENAI_BASE_URL: `${server.url}/v1`, OPENAI_API_KEY: "test-key" });
+    await bugzero(["hunt"], { OPENAI_BASE_URL: `${server.url}/v1`, OPENAI_API_KEY: "test-key" });
 
     expect(server.requests).toHaveLength(1);
     expect(server.requests[0].headers.authorization).toBe("Bearer test-key");

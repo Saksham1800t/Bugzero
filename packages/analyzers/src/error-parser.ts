@@ -8,7 +8,7 @@ const ESLINT_ERROR_RE = /^\s+(\d+):(\d+)\s+error\s+(.+)$/gm;
 
 // Jest: "● test name › expect(...)"
 const JEST_FAIL_RE = /● (.+)/g;
-const JEST_FILE_RE = /FAIL\s+([\w/\\.\-]+)/g;
+const JEST_FILE_RE = /FAIL\s+([\w/\\.-]+)/g;
 
 // pytest's "short test summary info" lines: "FAILED tests/test_a.py::test_add - assert 3 == 4" and
 // "ERROR tests/test_b.py - ImportError: ...". Needing a .py path keeps other tools' FAILED lines out.

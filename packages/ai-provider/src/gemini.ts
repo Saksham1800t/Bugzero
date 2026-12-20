@@ -106,7 +106,7 @@ export class GeminiProvider implements AIProvider {
       for (const line of hints) console.error(line);
       if (hints.length > 0) console.error();
 
-      throw new Error(`Gemini API failed: ${msg}`);
+      throw new Error(`Gemini API failed: ${msg}`, { cause: error });
     }
   }
 }

@@ -51,7 +51,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with a Gemini model", () => {
   it("hunt sends its report to Gemini with the model from .bugzerorc, and writes the reply into the report", async () => {
     const server = await fake();
 
-    const result = await bugzero(["hunt"], { GEMINI_BASE_URL: server.url, GEMINI_API_KEY: "test-key" });
+    await bugzero(["hunt"], { GEMINI_BASE_URL: server.url, GEMINI_API_KEY: "test-key" });
 
     expect(server.requests).toHaveLength(1);
     expect(server.requests[0].headers["x-goog-api-key"]).toBe("test-key");

@@ -57,7 +57,7 @@ export function loadFixture(dir: string): Fixture {
   try {
     manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
   } catch (error) {
-    throw new Error(`${where}: could not read fixture.json: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`${where}: could not read fixture.json: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
   if (!isObject(manifest)) throw new Error(`${where}: fixture.json must be a JSON object.`);
   if (manifest.id !== id) throw new Error(`${where}: "id" in fixture.json is ${JSON.stringify(manifest.id)}, but the folder is named ${id}.`);

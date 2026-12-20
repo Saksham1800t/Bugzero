@@ -117,7 +117,7 @@ describe("GeminiProvider", () => {
   });
 
   it("joins an answer that comes in several parts", async () => {
-    const post = vi.spyOn(axios, "post").mockResolvedValue({ data: { candidates: [{ content: { parts: [{ text: "part one, " }, { text: "part two" }] } }] } });
+    vi.spyOn(axios, "post").mockResolvedValue({ data: { candidates: [{ content: { parts: [{ text: "part one, " }, { text: "part two" }] } }] } });
 
     const result = await new GeminiProvider().invoke("fix this", { cwd: dir });
 

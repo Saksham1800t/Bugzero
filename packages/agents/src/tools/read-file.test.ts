@@ -308,6 +308,7 @@ describe("the summary for the person running BugZero", () => {
   it("never lets a path write control characters to the terminal", () => {
     const { summary } = readRequestedFiles(project, [{ path: "a\u001b[2J\rb" }], rules);
 
+    // eslint-disable-next-line no-control-regex
     expect(summary).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
   });
 });

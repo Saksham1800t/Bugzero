@@ -98,3 +98,31 @@ jobs:
           name: bench-result
           path: bench-result.json
           if-no-files-found: ignore
+
+  # ESLint with typescript-eslint. Errors fail the job; warnings (the remaining `any`s) are only listed.
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        shell: bash
+        # The end of the output is repeated as an annotation, because job logs are not visible without signing in.
+        run: |
+          pnpm lint 2>&1 | tee "$RUNNER_TEMP/lint.txt" || {
+            echo "::error::lint failed: $(grep -E ' error ' "$RUNNER_TEMP/lint.txt" | head -20 | tr -s "[:space:]" " ")"
+            exit 1
+          }

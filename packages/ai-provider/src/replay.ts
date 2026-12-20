@@ -94,13 +94,13 @@ export function loadTape(file: string): ReplayTape {
   try {
     text = fs.readFileSync(file, "utf8");
   } catch (error) {
-    throw new Error(`Could not read the tape ${file}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`Could not read the tape ${file}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch (error) {
-    throw new Error(`The tape ${file} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(`The tape ${file} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
   return parseTape(value, `The tape ${file}`);
 }

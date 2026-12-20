@@ -133,6 +133,15 @@ export function describeProviderContract(subject: ProviderUnderTest): void {
       expect(printed()).toContain(subject.keyName);
     });
 
+    it("keeps the error the service raised as the cause of the one it throws", async () => {
+      const fake = await start(() => ({ kind: "error", status: 500, message: "the service is down" }));
+
+      const thrown = await fake.provider.invoke("fix this", { cwd: dir }).catch((error: unknown) => error);
+
+      expect(thrown).toBeInstanceOf(Error);
+      expect((thrown as Error).cause).toBeDefined();
+    });
+
     it("reports a failure with the service's own message, and names the key if there is one", async () => {
       const fake = await start(() => ({ kind: "error", status: 401, message: "that key is wrong" }));
 

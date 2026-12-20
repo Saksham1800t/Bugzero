@@ -26783,7 +26783,7 @@ var require_dist2 = __commonJS({
     var TS_ERROR_RE = /^(.+)\((\d+),(\d+)\):\s+error\s+TS\d+:\s+(.+)$/gm;
     var ESLINT_ERROR_RE = /^\s+(\d+):(\d+)\s+error\s+(.+)$/gm;
     var JEST_FAIL_RE = /● (.+)/g;
-    var JEST_FILE_RE = /FAIL\s+([\w/\\.\-]+)/g;
+    var JEST_FILE_RE = /FAIL\s+([\w/\\.-]+)/g;
     var PYTEST_LINE_RE = /^(?:FAILED|ERROR)[ \t]+(\S+?\.py)(?:::(.+?))?(?:[ \t]+-[ \t]+(.*))?$/gm;
     var GO_COMPILE_RE = /^(?:vet: )?(?:\.[\\/])?([^\s:]+\.go):(\d+):(\d+): (.+)$/gm;
     var GO_TEST_FAIL_RE = /^--- FAIL: (\S+) \([\d.]+s\)$/;
@@ -151512,7 +151512,7 @@ var require_dist11 = __commonJS({
           });
           for (const line of hints) console.error(line);
           if (hints.length > 0) console.error();
-          throw new Error(`${service} API failed: ${msg}`);
+          throw new Error(`${service} API failed: ${msg}`, { cause: error });
         }
       }
     };
@@ -151866,7 +151866,7 @@ var require_dist11 = __commonJS({
           });
           for (const line of hints) console.error(line);
           if (hints.length > 0) console.error();
-          throw new Error(`Gemini API failed: ${msg}`);
+          throw new Error(`Gemini API failed: ${msg}`, { cause: error });
         }
       }
     };
@@ -151989,7 +151989,7 @@ var require_dist11 = __commonJS({
             console.error(`   - Or add ANTHROPIC_API_KEY=your_key_here to a .env file at the root of the project you are fixing`);
             console.error(`   - Or sign in with 'ant auth login'
 `);
-            throw new Error("Missing Anthropic credentials.");
+            throw new Error("Missing Anthropic credentials.", { cause: error });
           }
           const msg = error?.error?.error?.message ?? error?.message ?? String(error);
           console.error(`
@@ -152002,7 +152002,7 @@ var require_dist11 = __commonJS({
           });
           for (const line of hints) console.error(line);
           if (hints.length > 0) console.error();
-          throw new Error(`Anthropic API failed: ${msg}`);
+          throw new Error(`Anthropic API failed: ${msg}`, { cause: error });
         }
       }
     };
@@ -152098,13 +152098,13 @@ var require_dist11 = __commonJS({
       try {
         text = import_fs22.default.readFileSync(file, "utf8");
       } catch (error) {
-        throw new Error(`Could not read the tape ${file}: ${error instanceof Error ? error.message : String(error)}`);
+        throw new Error(`Could not read the tape ${file}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }
       let value;
       try {
         value = JSON.parse(text);
       } catch (error) {
-        throw new Error(`The tape ${file} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+        throw new Error(`The tape ${file} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
       }
       return parseTape(value, `The tape ${file}`);
     }
@@ -152241,7 +152241,7 @@ Secret and protected files, .git, node_modules and build output are never shown 
 ${tail}`;
     }
     function resolveExistingPathPrefix(candidate) {
-      let current = candidate.replace(/(?::\d+)+$/, "").replace(/['"()\[\]`]+$/, "").trim();
+      let current = candidate.replace(/(?::\d+)+$/, "").replace(/['"()[\]`]+$/, "").trim();
       while (current.length > 0) {
         try {
           if (import_fs2.default.existsSync(current)) {
@@ -152280,7 +152280,7 @@ ${tail}`;
       while ((match = unixAbsRegex.exec(logs)) !== null) {
         candidates.add(match[1].trim());
       }
-      const fallbackRegex = /(?:[a-zA-Z]:)?[a-zA-Z0-9_\-\/\\.]+\.[A-Za-z0-9]{1,10}/g;
+      const fallbackRegex = /(?:[a-zA-Z]:)?[a-zA-Z0-9_/\\.-]+\.[A-Za-z0-9]{1,10}/g;
       const fallbackMatches = logs.match(fallbackRegex) || [];
       for (const m of fallbackMatches) {
         candidates.add(m.trim());
@@ -154992,7 +154992,7 @@ ${p.replace}
       ).join("\n\n---\n\n");
     }
     async function writeReport(cwd, type, data) {
-      let content = "";
+      let content;
       const provider = (0, import_ai_provider.createProvider)();
       const settingsDir = data.settingsDir ?? cwd;
       const spend = { tokensUsed: data.tokensUsed ?? 0, tokensEstimated: data.tokensEstimated ?? false };

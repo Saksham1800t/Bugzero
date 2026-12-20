@@ -38,7 +38,7 @@ describe("loadProjectEnv", () => {
   });
 
   it("finds a .env in a parent folder, such as a monorepo root", () => {
-    const parent = project("mono", "BUGZERO_ENV_TEST_A=from-root\n");
+    project("mono", "BUGZERO_ENV_TEST_A=from-root\n");
     const pkg = project(path.join("mono", "packages", "web"));
 
     loadProjectEnv(pkg);

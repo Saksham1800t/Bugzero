@@ -481,7 +481,7 @@ program
     try {
       console.log("🌀 Fetching active models list from OpenRouter...");
       liveIds = await fetchLiveModelIds();
-    } catch (e: any) {
+    } catch {
       console.warn("⚠️ Failed to fetch models list from OpenRouter. Using cached default list.");
     }
     const popularModels = modelChoices(liveIds);

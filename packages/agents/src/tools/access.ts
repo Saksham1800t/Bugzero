@@ -11,6 +11,8 @@ export interface ToolAnswer {
  * imitate the headings around it or change what the terminal shows.
  */
 export function oneLine(text: string): string {
+  // The control characters are what this removes, so the regular expression has to name them.
+  // eslint-disable-next-line no-control-regex
   return text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").slice(0, 500);
 }
 

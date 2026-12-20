@@ -9,8 +9,15 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Changed
+
+- Errors BugZero raises from a failed call (a provider's API, `git`, a recorded tape) now carry the original error as
+  their `cause`, so a program using the library can look at it. Messages are unchanged.
+
 ### Added
 
+- **Lint in CI.** `pnpm lint` runs ESLint (with typescript-eslint) over the whole repository, and CI fails on any
+  error. About 26 uses of `any` in the source are reported as warnings while they are replaced with real types.
 - **Replay benchmark** (development only). `pnpm bench` repairs every fixture in `bench/` from its recorded replies, offline,
   and prints `Fixed X of Y fixtures in replay mode.` There are now samples for JavaScript, Python, Go, Rust and Java.
   CI runs it on Ubuntu as its own job and shows the table in the job summary. The result can be written as JSON

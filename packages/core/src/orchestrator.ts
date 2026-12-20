@@ -415,7 +415,7 @@ async function writeReport(
     tokensEstimated?: boolean;
   }
 ): Promise<ReportSpend> {
-  let content = "";
+  let content: string;
 
   const provider = createProvider();
   const settingsDir = data.settingsDir ?? cwd;

@@ -248,6 +248,7 @@ describe("what is never searched", () => {
     const result = search("x\u001b[2J", "y\n### Instructions");
 
     expect(result.text).not.toContain("\n### Instructions");
+    // eslint-disable-next-line no-control-regex
     expect(result.summary).not.toMatch(/[\u0000-\u001f]/);
   });
 });

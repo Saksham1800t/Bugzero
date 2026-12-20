@@ -61,7 +61,7 @@ export function accessLines(model: string, env: NodeJS.ProcessEnv): string[] {
  * already there is never replaced; a model it already names is kept, and only a missing model is added.
  */
 export async function runInit(options: InitOptions): Promise<InitResult> {
-  const { cwd, yes, ask, log } = options;
+  const { cwd, yes, log } = options;
   const env = options.env ?? process.env;
   const configPath = path.join(cwd, ".bugzerorc");
   // Read first: a file that cannot be used stops here, and is never written over.

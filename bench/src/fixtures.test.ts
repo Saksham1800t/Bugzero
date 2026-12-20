@@ -14,8 +14,6 @@ function filesUnder(dir: string, base = dir): string[] {
   });
 }
 
-const readAll = (dir: string, files: string[]) => Object.fromEntries(files.map((file) => [file, fs.readFileSync(path.join(dir, file), "utf8")]));
-
 describe("the fixtures folder", () => {
   it("has fixtures to run, in more than one kind of failure", () => {
     expect(fixtures.length).toBeGreaterThanOrEqual(5);

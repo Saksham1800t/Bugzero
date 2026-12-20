@@ -119,7 +119,7 @@ export class ChatCompletionsProvider implements AIProvider {
       for (const line of hints) console.error(line);
       if (hints.length > 0) console.error();
 
-      throw new Error(`${service} API failed: ${msg}`);
+      throw new Error(`${service} API failed: ${msg}`, { cause: error });
     }
   }
 }

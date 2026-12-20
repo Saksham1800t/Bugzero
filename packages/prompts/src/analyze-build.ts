@@ -6,7 +6,6 @@ import {
 } from "@opspilot/shared";
 import fs from "fs";
 import path from "path";
-import { pathToFileURL } from "url";
 import { toolInstructions } from "./tool-instructions";
 
 // Keep prompts within a sane size so a huge failing test run or a giant source
@@ -35,7 +34,7 @@ function resolveExistingPathPrefix(candidate: string): string | null {
   // Clean up common trailing characters in logs like line/col numbers, quotes, parentheses, brackets
   let current = candidate
     .replace(/(?::\d+)+$/, "")
-    .replace(/['"()\[\]`]+$/, "")
+    .replace(/['"()[\]`]+$/, "")
     .trim();
 
   while (current.length > 0) {
@@ -95,7 +94,7 @@ function getContextFiles(logs: string, cwd: string, rules: ProtectedPathRules, p
   }
 
   // Heuristic 4: Fallback to matching relative paths with a file extension, whatever the language
-  const fallbackRegex = /(?:[a-zA-Z]:)?[a-zA-Z0-9_\-\/\\.]+\.[A-Za-z0-9]{1,10}/g;
+  const fallbackRegex = /(?:[a-zA-Z]:)?[a-zA-Z0-9_/\\.-]+\.[A-Za-z0-9]{1,10}/g;
   const fallbackMatches = logs.match(fallbackRegex) || [];
   for (const m of fallbackMatches) {
     candidates.add(m.trim());

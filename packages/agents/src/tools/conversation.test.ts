@@ -23,7 +23,7 @@ const searchId = '{"tool":"search","text":"type Id"}';
 
 /** A model that gives these replies in turn. */
 function scripted(...replies: (string | null)[]) {
-  return vi.fn(async (_prompt: string) => {
+  return vi.fn(async () => {
     if (replies.length === 0) throw new Error("The fake model was asked for more replies than were scripted.");
     return replies.shift() as string | null;
   });

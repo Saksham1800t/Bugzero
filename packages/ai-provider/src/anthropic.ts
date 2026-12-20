@@ -75,7 +75,7 @@ export class AnthropicProvider implements AIProvider {
         console.error(`   - On Windows (PowerShell): $env:ANTHROPIC_API_KEY="your_key_here"`);
         console.error(`   - Or add ANTHROPIC_API_KEY=your_key_here to a .env file at the root of the project you are fixing`);
         console.error(`   - Or sign in with 'ant auth login'\n`);
-        throw new Error("Missing Anthropic credentials.");
+        throw new Error("Missing Anthropic credentials.", { cause: error });
       }
 
       const msg: string = error?.error?.error?.message ?? error?.message ?? String(error);
@@ -89,7 +89,7 @@ export class AnthropicProvider implements AIProvider {
       for (const line of hints) console.error(line);
       if (hints.length > 0) console.error();
 
-      throw new Error(`Anthropic API failed: ${msg}`);
+      throw new Error(`Anthropic API failed: ${msg}`, { cause: error });
     }
   }
 }

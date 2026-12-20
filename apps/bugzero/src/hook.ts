@@ -106,9 +106,9 @@ function git(cwd: string, args: string[]): string {
   try {
     return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new Error("git was not found. Install git to use hooks.");
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new Error("git was not found. Install git to use hooks.", { cause: error });
     const stderr = String((error as { stderr?: unknown }).stderr ?? "").trim();
-    throw new Error(`${cwd} is not inside a git repository${stderr.includes("not a git repository") ? "" : ` (${stderr})`}. Run 'git init' first.`);
+    throw new Error(`${cwd} is not inside a git repository${stderr.includes("not a git repository") ? "" : ` (${stderr})`}. Run 'git init' first.`, { cause: error });
   }
 }
 

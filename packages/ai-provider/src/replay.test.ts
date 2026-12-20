@@ -171,6 +171,22 @@ describe("loadTape", () => {
     expect(loadTape(file)).toEqual({ version: 1, replies: [{ content: "hello" }] });
   });
 
+  it("keeps the original error as the cause when the file cannot be read or parsed", () => {
+    const notJson = path.join(dir, "bad.json");
+    fs.writeFileSync(notJson, "{ nope");
+
+    const cause = (file: string) => {
+      try {
+        loadTape(file);
+      } catch (error) {
+        return (error as Error).cause;
+      }
+    };
+
+    expect(cause(path.join(dir, "missing.json"))).toBeInstanceOf(Error);
+    expect(cause(notJson)).toBeInstanceOf(SyntaxError);
+  });
+
   it("names the file when it is missing, is not JSON, or is not a tape", () => {
     const missing = path.join(dir, "missing.json");
     expect(() => loadTape(missing)).toThrow(`Could not read the tape ${missing}`);

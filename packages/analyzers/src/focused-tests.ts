@@ -1,5 +1,4 @@
 import fs from "fs";
-import path from "path";
 import { resolveInsideProject } from "@opspilot/shared";
 import { detectPackageManager, type PackageManager } from "./package-manager";
 import { runCommand, type CommandResult, type RunCommandOptions } from "./run-command";
