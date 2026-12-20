@@ -1,0 +1,21 @@
+{
+  "id": "py-name-error",
+  "title": "A misspelled function name in a Python script",
+  "language": "python",
+  "description": "`main.py` calls `totl_price` where the function is called `total_price`, so running it raises a NameError.",
+  "needs": [
+    "python"
+  ],
+  "config": {
+    "commands": {
+      "build": "{python} main.py"
+    }
+  },
+  "fails": {
+    "step": "build",
+    "contains": "NameError: name 'totl_price' is not defined"
+  },
+  "fixes": [
+    "main.py"
+  ]
+}

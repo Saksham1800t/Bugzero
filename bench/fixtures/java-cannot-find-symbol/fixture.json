@@ -1,0 +1,23 @@
+{
+  "id": "java-cannot-find-symbol",
+  "title": "A misspelled method name in Java",
+  "language": "java",
+  "description": "`Greeter` calls `text.lenght()` on a String, so javac cannot find the symbol.",
+  "needs": [
+    "javac"
+  ],
+  "config": {
+    "commands": {
+      "build": "javac -d out Greeter.java Main.java",
+      "lint": false,
+      "test": false
+    }
+  },
+  "fails": {
+    "step": "build",
+    "contains": "cannot find symbol"
+  },
+  "fixes": [
+    "Greeter.java"
+  ]
+}

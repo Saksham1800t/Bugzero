@@ -1,0 +1,16 @@
+{
+  "id": "go-undefined-name",
+  "title": "A misspelled variable in a Go program",
+  "language": "go",
+  "description": "`main.go` prints `mesage`, which is not defined; the variable is `message`. The compiler also complains that `message` is unused.",
+  "needs": [
+    "go"
+  ],
+  "fails": {
+    "step": "build",
+    "contains": "undefined: mesage"
+  },
+  "fixes": [
+    "main.go"
+  ]
+}

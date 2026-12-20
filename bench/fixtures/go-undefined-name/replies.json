@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "replies": [
+    {
+      "content": {
+        "rootCause": "`main` prints `mesage`, but the variable is named `message`.",
+        "explanation": "Used the declared variable name.",
+        "patches": [
+          {
+            "filePath": "main.go",
+            "search": "fmt.Println(mesage)",
+            "replace": "fmt.Println(message)"
+          }
+        ]
+      }
+    },
+    {
+      "content": "# BugZero Rescue Report\n\nThe Go build failed on `undefined: mesage`. Printing `message` fixes it, and the build passes.\n"
+    }
+  ]
+}

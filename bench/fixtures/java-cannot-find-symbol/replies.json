@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "replies": [
+    {
+      "content": {
+        "rootCause": "`String` has no method `lenght()`; the method is `length()`.",
+        "explanation": "Corrected the method name.",
+        "patches": [
+          {
+            "filePath": "Greeter.java",
+            "search": "text.lenght()",
+            "replace": "text.length()"
+          }
+        ]
+      }
+    },
+    {
+      "content": "# BugZero Rescue Report\n\njavac could not find the symbol `lenght`. The call is now `length()`, and the build passes.\n"
+    }
+  ]
+}

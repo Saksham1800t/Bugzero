@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
+    "bench": "node bench/dist/run.js",
     "build": "turbo run build",
     "hunt": "tsx apps/bugzero/src/index.ts hunt",
     "rescue": "tsx apps/bugzero/src/index.ts rescue",

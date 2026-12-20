@@ -55,3 +55,46 @@ jobs:
             echo "::error::run tests failed: $(tail -c 1500 "$RUNNER_TEMP/test.txt" | tr -s "[:space:]" " ")"
             exit 1
           }
+
+  # Repairs every fixture in bench/ from its recorded replies (no model, no key) and reports "fixed X of Y".
+  # Runs once, on Ubuntu, which has the Python, Go, Rust and Java the language samples need. --strict makes a
+  # fixture that cannot run there a failure instead of a skip.
+  benchmark:
+    name: Replay benchmark
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build all packages
+        run: pnpm build
+
+      - name: Run the replay benchmark
+        shell: bash
+        # The result goes to the job summary, and the end of the output is repeated as an annotation, because job logs
+        # are not visible without signing in.
+        run: |
+          pnpm bench --strict --json bench-result.json 2>&1 | tee "$RUNNER_TEMP/bench.txt" || {
+            echo "::error::replay benchmark failed: $(tail -c 1500 "$RUNNER_TEMP/bench.txt" | tr -s "[:space:]" " ")"
+            exit 1
+          }
+          echo "::notice::$(grep -E '^Fixed [0-9]+ of' "$RUNNER_TEMP/bench.txt")"
+
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-result
+          path: bench-result.json
+          if-no-files-found: ignore

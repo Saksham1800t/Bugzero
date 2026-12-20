@@ -10,12 +10,23 @@ export const FIXTURES_DIR = path.resolve(__dirname, "..", "fixtures");
 export type FixtureStep = "build" | "lint" | "test";
 const STEPS: readonly string[] = ["build", "lint", "test"];
 
+/** What a fixture needs installed to run: Node.js is always there, as it runs BugZero itself. */
+export const TOOLCHAINS = ["node", "python", "go", "cargo", "javac"] as const;
+export type Toolchain = (typeof TOOLCHAINS)[number];
+
 export interface Fixture {
   /** The folder's name */
   id: string;
   title: string;
   language: string;
   description: string;
+  /** What must be installed to run it (default: just Node.js) */
+  needs: Toolchain[];
+  /**
+   * What is written to the copy's .bugzerorc, for a project that has no package.json or whose steps need commands
+   * BugZero does not know. `{python}` in a command stands for the Python found on this machine.
+   */
+  config?: Record<string, unknown>;
   /** The step that fails first, and text its output contains */
   fails: { step: FixtureStep; contains: string };
   /** The files, relative to the project, that the recorded replies change */
@@ -60,8 +71,17 @@ export function loadFixture(dir: string): Fixture {
     throw new Error(`${where}: "fixes" must list the files the replies change.`);
   }
 
+  const needs = manifest.needs ?? ["node"];
+  if (!Array.isArray(needs) || needs.length === 0 || needs.some((tool) => !TOOLCHAINS.includes(tool as Toolchain))) {
+    throw new Error(`${where}: "needs" must list some of ${TOOLCHAINS.join(", ")}.`);
+  }
+  const config = manifest.config;
+  if (config !== undefined && !isObject(config)) throw new Error(`${where}: "config" must be an object.`);
+
   const projectDir = path.join(dir, "project");
-  if (!fs.existsSync(path.join(projectDir, "package.json"))) throw new Error(`${where}: project/package.json is missing.`);
+  if (!fs.existsSync(projectDir) || fs.readdirSync(projectDir).length === 0) {
+    throw new Error(`${where}: project/ is missing or empty.`);
+  }
 
   const tape = aiProvider.loadTape(path.join(dir, "replies.json"));
   if (tape.replies.length < 2) {
@@ -73,6 +93,8 @@ export function loadFixture(dir: string): Fixture {
     title: text(manifest.title, `${where}: "title"`),
     language: text(manifest.language, `${where}: "language"`),
     description: text(manifest.description, `${where}: "description"`),
+    needs: needs as Toolchain[],
+    ...(config === undefined ? {} : { config }),
     fails: { step: fails.step as FixtureStep, contains: text(fails.contains, `${where}: "fails.contains"`) },
     fixes: fixes as string[],
     projectDir,
@@ -94,4 +116,24 @@ export function loadFixtures(root: string = FIXTURES_DIR): Fixture[] {
 /** Copies a fixture's broken project into `dest` (made if it does not exist). */
 export function copyProject(fixture: Fixture, dest: string): void {
   fs.cpSync(fixture.projectDir, dest, { recursive: true });
+}
+
+/** `{python}` in every command of a config, replaced with the Python to use. */
+function withPython(value: unknown, python: string | undefined): unknown {
+  if (typeof value === "string") {
+    if (!value.includes("{python}")) return value;
+    if (python === undefined) throw new Error("This fixture runs Python, and no Python was found.");
+    return value.split("{python}").join(python);
+  }
+  if (Array.isArray(value)) return value.map((item) => withPython(item, python));
+  if (isObject(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, withPython(item, python)]));
+  return value;
+}
+
+/** Copies the broken project to `dest` and writes the .bugzerorc the fixture asks for, if any, ready to be run. */
+export function prepareProject(fixture: Fixture, dest: string, options: { python?: string } = {}): void {
+  copyProject(fixture, dest);
+  if (fixture.config) {
+    fs.writeFileSync(path.join(dest, ".bugzerorc"), JSON.stringify(withPython(fixture.config, options.python), null, 2) + "\n");
+  }
 }

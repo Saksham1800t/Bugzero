@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "replies": [
+    {
+      "content": {
+        "rootCause": "The `if` branch returns a `&str` but the function returns `String`, and the `else` branch is a `String`.",
+        "explanation": "Converted the string literal to a `String`.",
+        "patches": [
+          {
+            "filePath": "src/main.rs",
+            "search": "\"one item\"",
+            "replace": "\"one item\".to_string()"
+          }
+        ]
+      }
+    },
+    {
+      "content": "# BugZero Rescue Report\n\n`cargo check` failed with E0308 because the two branches had different types. The literal is now a `String`, and the build passes.\n"
+    }
+  ]
+}

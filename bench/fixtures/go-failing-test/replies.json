@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "replies": [
+    {
+      "content": {
+        "rootCause": "`Clamp` returns `hi - 1` when x is above the range; it should return `hi`.",
+        "explanation": "Returned the upper bound itself.",
+        "patches": [
+          {
+            "filePath": "clamp.go",
+            "search": "return hi - 1",
+            "replace": "return hi"
+          }
+        ]
+      }
+    },
+    {
+      "content": "# BugZero Rescue Report\n\n`TestClampAboveRange` failed because `Clamp` returned `hi - 1`. It now returns `hi`, and the tests pass.\n"
+    }
+  ]
+}

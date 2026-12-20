@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "replies": [
+    {
+      "content": {
+        "rootCause": "`main.py` calls `totl_price`, but the function is named `total_price`.",
+        "explanation": "Corrected the misspelled function name.",
+        "patches": [
+          {
+            "filePath": "main.py",
+            "search": "totl_price(prices)",
+            "replace": "total_price(prices)"
+          }
+        ]
+      }
+    },
+    {
+      "content": "# BugZero Rescue Report\n\nRunning `main.py` raised a NameError for `totl_price`. The call now uses `total_price`, and the script runs.\n"
+    }
+  ]
+}

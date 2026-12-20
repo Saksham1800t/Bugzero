@@ -2,7 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { copyProject, FIXTURES_DIR, loadFixture, loadFixtures } from "./fixtures";
+import { copyProject, FIXTURES_DIR, loadFixture, loadFixtures, prepareProject } from "./fixtures";
 
 const fixtures = loadFixtures();
 
@@ -22,6 +22,20 @@ describe("the fixtures folder", () => {
     expect(new Set(fixtures.map((fixture) => fixture.fails.step))).toEqual(new Set(["build", "test"]));
   });
 
+  it("has a sample of each language BugZero repairs", () => {
+    expect(new Set(fixtures.map((fixture) => fixture.language))).toEqual(new Set(["javascript", "python", "go", "rust", "java"]));
+  });
+
+  it("says what each language needs installed, and Node.js ones need only Node.js", () => {
+    const needs = Object.fromEntries(fixtures.map((fixture) => [fixture.id, fixture.needs]));
+
+    expect(needs["js-reference-error"]).toEqual(["node"]);
+    expect(needs["py-name-error"]).toEqual(["python"]);
+    expect(needs["go-undefined-name"]).toEqual(["go"]);
+    expect(needs["rust-mismatched-types"]).toEqual(["cargo"]);
+    expect(needs["java-cannot-find-symbol"]).toEqual(["javac"]);
+  });
+
   it("names every fixture by its folder, so no two are the same", () => {
     const ids = fixtures.map((fixture) => fixture.id);
 
@@ -33,7 +47,7 @@ describe("the fixtures folder", () => {
     const folder = path.dirname(fixture.projectDir);
     const files = filesUnder(folder);
 
-    expect(files.filter((file) => /node_modules|(^|\/)dist\/|\.opspilot\.bak|\.env|bugzero-report|\.bugzerorc/.test(file))).toEqual([]);
+    expect(files.filter((file) => /node_modules|(^|\/)dist\/|\.opspilot\.bak|\.env|bugzero-report|\.bugzerorc|Cargo\.lock|(^|\/)target\/|(^|\/)out\/|\.class$|__pycache__/.test(file))).toEqual([]);
     for (const file of files) {
       expect(fs.readFileSync(path.join(folder, file), "utf8"), file).not.toContain("\r");
     }
@@ -94,10 +108,21 @@ describe("loadFixture", () => {
     expect(() => loadFixture(variant((manifest) => (manifest.fixes = [])))).toThrow('"fixes" must list the files');
   });
 
+  it("reads what a fixture needs, and that it needs only Node.js when it says nothing", () => {
+    expect(loadFixture(variant(() => {})).needs).toEqual(["node"]);
+    expect(loadFixture(variant((manifest) => (manifest.needs = ["python"]))).needs).toEqual(["python"]);
+  });
+
+  it("rejects a toolchain it does not know, or a config that is not an object", () => {
+    expect(() => loadFixture(variant((manifest) => (manifest.needs = ["ruby"])))).toThrow('"needs" must list some of node, python, go, cargo, javac.');
+    expect(() => loadFixture(variant((manifest) => (manifest.needs = [])))).toThrow('"needs" must list');
+    expect(() => loadFixture(variant((manifest) => (manifest.config = "x")))).toThrow('"config" must be an object.');
+  });
+
   it("rejects a fixture with no project, a tape that is not valid, or no report reply", () => {
     const noProject = variant(() => {});
-    fs.rmSync(path.join(noProject, "project", "package.json"));
-    expect(() => loadFixture(noProject)).toThrow("project/package.json is missing.");
+    fs.rmSync(path.join(noProject, "project"), { recursive: true });
+    expect(() => loadFixture(noProject)).toThrow("project/ is missing or empty.");
 
     const badTape = variant(() => {}, "bad-tape");
     fs.writeFileSync(path.join(badTape, "replies.json"), '{"version": 9, "replies": []}');
@@ -106,6 +131,25 @@ describe("loadFixture", () => {
     const noReport = variant(() => {}, "no-report");
     fs.writeFileSync(path.join(noReport, "replies.json"), '{"version": 1, "replies": [{"content": "x"}]}');
     expect(() => loadFixture(noReport)).toThrow("needs at least one fix reply and the report reply after it.");
+  });
+
+  it("writes the fixture's config to the copy's .bugzerorc, with the Python to use, and nothing when it has none", () => {
+    const withConfig = loadFixture(variant((manifest) => (manifest.config = { commands: { build: "{python} main.py", lint: false } })));
+    const plain = loadFixture(variant(() => {}, "plain"));
+
+    prepareProject(withConfig, path.join(dir, "a"), { python: "python3" });
+    prepareProject(plain, path.join(dir, "b"));
+
+    expect(JSON.parse(fs.readFileSync(path.join(dir, "a", ".bugzerorc"), "utf8"))).toEqual({ commands: { build: "python3 main.py", lint: false } });
+    expect(fs.existsSync(path.join(dir, "b", ".bugzerorc"))).toBe(false);
+    // The fixture's own project folder never gets one.
+    expect(fs.existsSync(path.join(withConfig.projectDir, ".bugzerorc"))).toBe(false);
+  });
+
+  it("stops with a clear message when a command needs Python and there is none", () => {
+    const fixture = loadFixture(variant((manifest) => (manifest.config = { commands: { test: "{python} -m unittest" } })));
+
+    expect(() => prepareProject(fixture, path.join(dir, "c"))).toThrow("This fixture runs Python, and no Python was found.");
   });
 
   it("copies the broken project and leaves the fixture as it was", () => {

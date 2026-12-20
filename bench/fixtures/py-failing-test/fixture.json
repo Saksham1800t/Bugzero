@@ -1,0 +1,21 @@
+{
+  "id": "py-failing-test",
+  "title": "A leap-year rule that forgets the century exception",
+  "language": "python",
+  "description": "`is_leap_year` only checks divisibility by 4, so 1900 is wrongly a leap year and a unittest fails.",
+  "needs": [
+    "python"
+  ],
+  "config": {
+    "commands": {
+      "test": "{python} -m unittest discover -s tests -t ."
+    }
+  },
+  "fails": {
+    "step": "test",
+    "contains": "test_century_is_not_leap"
+  },
+  "fixes": [
+    "leap.py"
+  ]
+}

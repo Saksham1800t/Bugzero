@@ -101,6 +101,9 @@ importers:
       '@opspilot/ai-provider':
         specifier: workspace:*
         version: link:../packages/ai-provider
+      '@opspilot/analyzers':
+        specifier: workspace:*
+        version: link:../packages/analyzers
       '@opspilot/core':
         specifier: workspace:*
         version: link:../packages/core

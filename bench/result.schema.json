@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "BugZero replay benchmark result",
+  "description": "What `pnpm bench --json <file>` writes: how each fixture fared when repaired from its recorded replies.",
+  "type": "object",
+  "required": ["schemaVersion", "mode", "node", "platform", "total", "fixed", "skipped", "failed", "results"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "mode": { "const": "replay", "description": "Only the replay of recorded replies exists so far." },
+    "node": { "type": "string", "description": "The Node.js version the run was on." },
+    "platform": { "type": "string", "description": "The platform the run was on, as Node names it (linux, win32, darwin)." },
+    "total": { "type": "integer", "minimum": 0, "description": "Every fixture asked for." },
+    "fixed": { "type": "integer", "minimum": 0 },
+    "skipped": { "type": "integer", "minimum": 0, "description": "Fixtures that could not run here because something they need is not installed." },
+    "failed": { "type": "integer", "minimum": 0, "description": "Fixtures that ran and were not fixed, or did not run as described." },
+    "results": {
+      "type": "array",
+      "items": { "$ref": "#/definitions/fixtureResult" }
+    }
+  },
+  "definitions": {
+    "fixtureResult": {
+      "type": "object",
+      "required": ["id", "language", "title", "status", "attempts", "recordedAttempts", "durationMs"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "language": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["fixed", "not-fixed", "skipped", "error"] },
+        "attempts": { "type": "integer", "minimum": 0, "description": "Fix attempts made." },
+        "recordedAttempts": { "type": "integer", "minimum": 1, "description": "Fix attempts the recorded replies allow." },
+        "durationMs": { "type": "integer", "minimum": 0 },
+        "note": { "type": "string", "description": "Why, for anything but fixed." }
+      },
+      "if": { "properties": { "status": { "const": "fixed" } } },
+      "then": { "not": { "required": ["note"] } },
+      "else": { "required": ["note"] }
+    }
+  }
+}

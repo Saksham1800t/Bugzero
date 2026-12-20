@@ -1,0 +1,16 @@
+{
+  "id": "go-failing-test",
+  "title": "An off-by-one in a Go function a test covers",
+  "language": "go",
+  "description": "`Clamp` returns `hi - 1` for a value above the range, so `TestClampAboveRange` fails.",
+  "needs": [
+    "go"
+  ],
+  "fails": {
+    "step": "test",
+    "contains": "TestClampAboveRange"
+  },
+  "fixes": [
+    "clamp.go"
+  ]
+}

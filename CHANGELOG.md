@@ -11,7 +11,11 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ### Added
 
-- **Benchmark fixtures** (development only, not in the npm package). The `bench/` folder has six small broken
+- **Replay benchmark** (development only). `pnpm bench` repairs every fixture in `bench/` from its recorded replies, offline,
+  and prints `Fixed X of Y fixtures in replay mode.` There are now samples for JavaScript, Python, Go, Rust and Java.
+  CI runs it on Ubuntu as its own job and shows the table in the job summary. The result can be written as JSON
+  (`--json`, shape in `bench/result.schema.json`).
+- **Benchmark fixtures** (development only, not in the npm package). The `bench/` folder has small broken
   projects, each with the replies a model would give to fix it, and a replay provider
   (`packages/ai-provider/src/replay.ts`) that answers from them. The tests check that each project fails the same way
   every time and that replaying its replies repairs it, offline and with no API key. The replies were written by hand;

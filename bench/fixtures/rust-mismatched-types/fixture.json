@@ -1,0 +1,16 @@
+{
+  "id": "rust-mismatched-types",
+  "title": "An if and else with different types in Rust",
+  "language": "rust",
+  "description": "`describe` returns a `&str` from one branch and a `String` from the other, which the compiler rejects with E0308.",
+  "needs": [
+    "cargo"
+  ],
+  "fails": {
+    "step": "build",
+    "contains": "E0308"
+  },
+  "fixes": [
+    "src/main.rs"
+  ]
+}
