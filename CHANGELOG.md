@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.84] - 2026-12-20
+
 ### Changed
 
 - Errors BugZero raises from a failed call (a provider's API, `git`, a recorded tape) now carry the original error as
