@@ -642,6 +642,12 @@ pnpm vibe
 | `packages/config` | Env loading and local `.bugzerorc` config store |
 | `packages/shared` | Shared TypeScript types |
 
+### Contributing and security
+
+- Changes are welcome: see [CONTRIBUTING.md](https://github.com/Saksham1800t/Bugzero/blob/main/CONTRIBUTING.md) for how to set up, what a good change looks like, and what CI checks.
+- To report a vulnerability privately, see [SECURITY.md](https://github.com/Saksham1800t/Bugzero/blob/main/SECURITY.md). Please do not open a public issue for one.
+- Bugs and ideas go in [issues](https://github.com/Saksham1800t/Bugzero/issues/new/choose).
+
 ---
 
 ## Author

@@ -1,0 +1,67 @@
+name: Bug report
+description: BugZero did something wrong, or failed
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not paste API keys, tokens or private code. For a security problem, use
+        the "Report a security vulnerability" link on the previous page instead of this form.
+  - type: input
+    id: version
+    attributes:
+      label: BugZero version
+      description: The output of `bugzero --version`.
+      placeholder: "0.0.84"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Node.js version and operating system
+      placeholder: "Node 22.12, Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: The command you ran
+      placeholder: "bugzero rescue --path . --max-attempts 3"
+    validations:
+      required: true
+  - type: dropdown
+    id: project
+    attributes:
+      label: Kind of project
+      options:
+        - Node.js (npm, pnpm, yarn or bun)
+        - Python
+        - Go
+        - Rust
+        - Java (Maven or Gradle)
+        - Other, with commands in .bugzerorc
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you saw. Paste the output; `--json` output is fine too.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: A small project, or the steps, that shows it. `bugzero rescue --print-prompt` shows what would be sent to a model without sending it.
+  - type: input
+    id: model
+    attributes:
+      label: Model, if a model was involved
+      placeholder: "openai/gpt-4o via OpenRouter"

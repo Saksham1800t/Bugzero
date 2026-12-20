@@ -9,6 +9,12 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+### Added
+
+- **Community files:** `SECURITY.md` (report a vulnerability privately through GitHub), `CONTRIBUTING.md`, issue forms for bugs
+  and feature requests, a pull request template, and a weekly Dependabot configuration for npm and GitHub Actions.
+  They are linked from the README.
+
 ## [0.0.84] - 2026-12-20
 
 ### Changed
