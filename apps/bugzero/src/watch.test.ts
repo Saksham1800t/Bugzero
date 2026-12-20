@@ -396,10 +396,12 @@ describe("watchDirectory (the real file system)", { timeout: 30_000 }, () => {
   it("stops hearing once closed", async () => {
     await begin();
     watcher?.close();
+    // On macOS the folders made for this test can be reported late, just before the watch is closed.
+    changes.length = 0;
 
     fs.writeFileSync(path.join(root, "src", "a.ts"), "export {};");
 
-    expect(await heard(() => true, 1)).toBe(false);
+    expect(await heard((relative) => relative === "src/a.ts", 1)).toBe(false);
   });
 
   it("fails at once for a folder that cannot be watched", () => {
