@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
+    "coverage": "vitest run --coverage",
     "bench": "node bench/dist/run.js",
     "lint": "eslint .",
     "build": "turbo run build",
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^25.9.1",
+    "@vitest/coverage-v8": "^5.0.1",
     "ajv": "^8.20.0",
     "eslint": "^10.4.1",
     "globals": "^17.15.0",

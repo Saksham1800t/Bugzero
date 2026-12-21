@@ -18,13 +18,14 @@ pnpm install
 pnpm build   # the tests that run the real CLI use the built files, so build before testing
 pnpm test
 pnpm lint
+pnpm coverage   # what the Coverage job in CI runs
 ```
 
 The layout is in the README under *Development Setup*. `apps/bugzero` is the package that is published to npm.
 `apps/github-action/dist/index.js` is committed, because GitHub runs it directly: `pnpm build` rebuilds it, and if it
 changes, commit the new file with your change.
 
-CI runs the tests on Linux, Windows and macOS with Node 20, 22 and 24, plus the lint and the replay benchmark. A change
+CI runs the tests on Linux, Windows and macOS with Node 20, 22 and 24, plus the lint, the replay benchmark and coverage. A change
 that works only on your system will show up there, so mind paths, line endings and the shell.
 
 ## What a good change looks like
@@ -41,6 +42,11 @@ that works only on your system will show up there, so mind paths, line endings a
   changes on `main`, so the maintainer does that when releasing.
 - Keep what is sent to a model small and described. If your change sends more, say so in the pull request and update
   [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Coverage
+
+The Coverage job fails if coverage drops below the thresholds in `vitest.config.mts`. The tests that run the real CLI
+start it as a separate process, so lines only they reach are not counted: test new logic directly as well.
 
 ## The replay benchmark
 

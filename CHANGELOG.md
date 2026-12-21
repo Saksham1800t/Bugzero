@@ -14,6 +14,10 @@ Entries for releases before 0.0.45 are not written up yet; see the
 - **Community files:** `SECURITY.md` (report a vulnerability privately through GitHub), `CONTRIBUTING.md`, issue forms for bugs
   and feature requests, a pull request template, and a weekly Dependabot configuration for npm and GitHub Actions.
   They are linked from the README.
+- **npm provenance.** Releases are now published with a signed statement of which commit and GitHub Actions run built
+  them, shown on the package's npm page.
+- **Coverage** (development only). CI measures test coverage, fails if it drops below the thresholds, and keeps the
+  README's coverage badge up to date. `pnpm coverage` runs the same locally.
 
 ## [0.0.84] - 2026-12-20
 

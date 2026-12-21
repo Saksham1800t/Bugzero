@@ -99,6 +99,83 @@ jobs:
           path: bench-result.json
           if-no-files-found: ignore
 
+  # Runs the tests once more with coverage, and fails below the thresholds in vitest.config.mts. Once, on Ubuntu.
+  # The CLI tests run the built files in a separate process, so what only they exercise is not counted.
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      badge: ${{ steps.coverage.outputs.badge }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build all packages
+        run: pnpm build
+
+      - name: Run tests with coverage
+        id: coverage
+        shell: bash
+        env:
+          NO_COLOR: 1
+        # The report goes to the job summary, and the end of the output is repeated as an annotation, because job logs
+        # are not visible without signing in.
+        run: |
+          pnpm coverage 2>&1 | tee "$RUNNER_TEMP/coverage.txt" || {
+            echo "::error::coverage failed: $(tail -c 1500 "$RUNNER_TEMP/coverage.txt" | tr -s "[:space:]" " ")"
+            exit 1
+          }
+          BADGE=$(node scripts/coverage-badge.mjs)
+          echo "badge=$BADGE" >> "$GITHUB_OUTPUT"
+          echo "::notice::$BADGE"
+          { echo '```'; sed -n '/Coverage report/,$p' "$RUNNER_TEMP/coverage.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # Writes the coverage figure to the `badges` branch, which the README's badge reads. A job of its own, so that the
+  # only one allowed to write to the repository installs and runs none of the dependencies.
+  coverage-badge:
+    name: Coverage badge
+    needs: coverage
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: coverage-badge
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Publish the figure
+        shell: bash
+        env:
+          BADGE: ${{ needs.coverage.outputs.badge }}
+        run: |
+          if git fetch --quiet --depth=1 origin badges; then
+            git switch --quiet --create badges FETCH_HEAD
+          else
+            git switch --quiet --orphan badges
+          fi
+          printf '%s\n' "$BADGE" > coverage.json
+          git add coverage.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit --quiet --message "Update coverage badge"
+          git push --quiet origin badges
+
   # ESLint with typescript-eslint. Errors fail the job; warnings (the remaining `any`s) are only listed.
   lint:
     name: Lint
