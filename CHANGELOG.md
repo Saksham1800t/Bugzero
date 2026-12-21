@@ -9,6 +9,8 @@ Entries for releases before 0.0.45 are not written up yet; see the
 
 ## [Unreleased]
 
+## [0.0.85] - 2026-12-21
+
 ### Added
 
 - **Community files:** `SECURITY.md` (report a vulnerability privately through GitHub), `CONTRIBUTING.md`, issue forms for bugs
