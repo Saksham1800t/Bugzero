@@ -10,6 +10,8 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+## [0.0.86] - 2026-12-22
+
 ### Changed
 
 - **Backups are now called `<file>.bugzero.bak`.** They were `<file>.opspilot.bak`. The same goes for the fingerprint
