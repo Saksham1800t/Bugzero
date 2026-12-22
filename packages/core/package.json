@@ -13,6 +13,6 @@
     "@bugzero/config": "workspace:*",
     "@bugzero/prompts": "workspace:*",
     "@bugzero/shared": "workspace:*",
-    "execa": "^7.2.0"
+    "execa": "^10.2.1"
   }
 }
