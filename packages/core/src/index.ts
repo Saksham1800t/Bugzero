@@ -17,4 +17,4 @@ export {
   DEFAULT_MAX_TOOL_REQUESTS,
   DEFAULT_PATIENCE,
 } from "./options";
-export { detectPackageManager, type PackageManager } from "@opspilot/analyzers";
+export { detectPackageManager, type PackageManager } from "@bugzero/analyzers";

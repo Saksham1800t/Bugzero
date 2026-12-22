@@ -1,4 +1,4 @@
-import { modelAccess } from "@opspilot/core";
+import { modelAccess } from "@bugzero/core";
 import { describe, expect, it, vi } from "vitest";
 import { DIRECT_CHOICES, fetchLiveModelIds, modelChoices, OPENROUTER_CHOICES, OPENROUTER_MODELS_URL } from "./models";
 

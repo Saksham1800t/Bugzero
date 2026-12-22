@@ -1,5 +1,5 @@
 import fs from "fs";
-import { resolveInsideProject } from "@opspilot/shared";
+import { resolveInsideProject } from "@bugzero/shared";
 import { detectPackageManager, type PackageManager } from "./package-manager";
 import { runCommand, type CommandResult, type RunCommandOptions } from "./run-command";
 import { readScriptText } from "./scripts";

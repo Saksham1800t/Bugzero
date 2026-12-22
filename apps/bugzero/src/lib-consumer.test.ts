@@ -103,7 +103,7 @@ describe.skipIf(!BUILT)('import { hunt, rescue } from "bugzero"', () => {
   });
 
   it("has declarations that point at nothing outside the package", () => {
-    expect(read("dist", "lib.d.ts")).not.toMatch(/@opspilot|from ["']\.\.?\//);
+    expect(read("dist", "lib.d.ts")).not.toMatch(/@(opspilot|bugzero)\/|from ["']\.\.?\//);
   });
 
   it("can be required without running the command line, and has the two functions", () => {

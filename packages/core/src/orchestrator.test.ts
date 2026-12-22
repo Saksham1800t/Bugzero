@@ -23,13 +23,13 @@ const {
   mockRunRepairWorkflow: vi.fn(),
 }));
 
-vi.mock("@opspilot/ai-provider", () => ({
+vi.mock("@bugzero/ai-provider", () => ({
   createProvider: () => ({ invoke: mockInvoke }),
 }));
 
 // Everything is real except what runs commands, so project detection still looks at the real temporary folders.
-vi.mock("@opspilot/analyzers", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@opspilot/analyzers")>()),
+vi.mock("@bugzero/analyzers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@bugzero/analyzers")>()),
   runBuild: mockRunBuild,
   runLint: mockRunLint,
   runTests: mockRunTests,
@@ -38,7 +38,7 @@ vi.mock("@opspilot/analyzers", async (importOriginal) => ({
   defaultProjectCommands: mockDefaultProjectCommands,
 }));
 
-vi.mock("@opspilot/agents", () => ({
+vi.mock("@bugzero/agents", () => ({
   runRepairWorkflow: mockRunRepairWorkflow,
   previewAnalysisPrompt: mockPreviewAnalysisPrompt,
 }));

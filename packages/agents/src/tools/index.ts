@@ -1,5 +1,5 @@
-import { FILE_REQUEST_EXAMPLE, SEARCH_REQUEST_EXAMPLE } from "@opspilot/prompts";
-import { createProtectedPathRules, type ProtectedPathRules } from "@opspilot/shared";
+import { FILE_REQUEST_EXAMPLE, SEARCH_REQUEST_EXAMPLE } from "@bugzero/prompts";
+import { createProtectedPathRules, type ProtectedPathRules } from "@bugzero/shared";
 import { oneLine, type ToolAnswer } from "./access";
 import { readRequestedFiles } from "./read-file";
 import { parseToolRequest } from "./request";

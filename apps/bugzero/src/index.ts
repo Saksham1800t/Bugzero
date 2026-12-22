@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
-import { getProtectionSettings, loadProjectEnv } from "@opspilot/config";
-import { undoChanges } from "@opspilot/patcher";
-import { createProtectedPathRules } from "@opspilot/shared";
+import { getProtectionSettings, loadProjectEnv } from "@bugzero/config";
+import { undoChanges } from "@bugzero/patcher";
+import { createProtectedPathRules } from "@bugzero/shared";
 import { Command } from "commander";
 import fs from "fs";
 import path from "path";
@@ -22,7 +22,7 @@ import {
   resolveWorkspaceTarget,
   REPORT_FILENAME,
   type WorkspaceTarget,
-} from "@opspilot/core";
+} from "@bugzero/core";
 import { buildErrorJson, buildHuntJson, buildRescueJson } from "./json-output";
 import { createApprovalHandler } from "./approval";
 import { buildChangeDiffLines, buildRescueSummary, buildUndoHintLines, buildUndoSummary, stepLabel, type StepResultLike } from "./summary";
@@ -461,7 +461,7 @@ program
   .command("vibe")
   .description("Select which AI model (brain) to use for resolving bugs")
   .action(async () => {
-    const { getLocalConfig, saveLocalConfig } = await import("@opspilot/config");
+    const { getLocalConfig, saveLocalConfig } = await import("@bugzero/config");
     const readline = await import("readline");
 
     // Checked before anything else: a choice could not be saved into a file that cannot be read.

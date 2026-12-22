@@ -7,16 +7,16 @@ const { mockInvoke, mockApplyPatches, mockRunValidationPipeline } = vi.hoisted((
   mockRunValidationPipeline: vi.fn(),
 }));
 
-vi.mock("@opspilot/ai-provider", () => ({
+vi.mock("@bugzero/ai-provider", () => ({
   createProvider: () => ({ invoke: mockInvoke }),
 }));
 
-vi.mock("@opspilot/patcher", () => ({
+vi.mock("@bugzero/patcher", () => ({
   applyPatches: mockApplyPatches,
 }));
 
-vi.mock("@opspilot/analyzers", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@opspilot/analyzers")>()),
+vi.mock("@bugzero/analyzers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@bugzero/analyzers")>()),
   runValidationPipeline: mockRunValidationPipeline,
 }));
 
@@ -49,7 +49,7 @@ function appliedPatch(filePath: string, cwd = "/project") {
   return {
     filePath,
     absolutePath: path.resolve(cwd, filePath),
-    backupPath: `${filePath}.opspilot.bak`,
+    backupPath: `${filePath}.bugzero.bak`,
     matchStrategy: "exact" as const,
   };
 }

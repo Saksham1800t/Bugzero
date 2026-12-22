@@ -3,7 +3,7 @@ import {
   projectRelativePaths,
   resolveInsideProject,
   type ProtectedPathRules,
-} from "@opspilot/shared";
+} from "@bugzero/shared";
 
 export type PatchTargets = { ok: true; absolutePaths: string[] } | { ok: false; error: string };
 

@@ -232,7 +232,7 @@ describe("hooks in a real git repository", () => {
     const result = installHook(root);
 
     expect(result.action).toBe("added");
-    expect(result.backup).toBe(`${hookFile()}.opspilot.bak`);
+    expect(result.backup).toBe(`${hookFile()}.bugzero.bak`);
     expect(fs.readFileSync(result.backup as string, "utf8")).toBe("#!/bin/sh\necho mine\n");
     expect(fs.readFileSync(hookFile(), "utf8")).toContain("echo mine");
     expect(fs.readFileSync(hookFile(), "utf8")).toContain(HOOK_START);
@@ -245,7 +245,18 @@ describe("hooks in a real git repository", () => {
 
     installHook(root, { path: "other" }); // updates the block in place; the original copy must survive
 
-    expect(fs.readFileSync(`${hookFile()}.opspilot.bak`, "utf8")).toBe("#!/bin/sh\necho mine\n");
+    expect(fs.readFileSync(`${hookFile()}.bugzero.bak`, "utf8")).toBe("#!/bin/sh\necho mine\n");
+  });
+
+  it("does not make a second copy when an earlier one exists under the old name (.opspilot.bak)", () => {
+    fs.mkdirSync(path.dirname(hookFile()), { recursive: true });
+    fs.writeFileSync(hookFile(), "#!/bin/sh\necho mine\n");
+    fs.writeFileSync(`${hookFile()}.opspilot.bak`, "#!/bin/sh\necho the original\n");
+
+    installHook(root);
+
+    expect(fs.existsSync(`${hookFile()}.bugzero.bak`)).toBe(false);
+    expect(fs.readFileSync(`${hookFile()}.opspilot.bak`, "utf8")).toBe("#!/bin/sh\necho the original\n");
   });
 
   it("refuses a hook it cannot add to safely, changing nothing, and prints the lines to add by hand", () => {
@@ -255,7 +266,7 @@ describe("hooks in a real git repository", () => {
     expect(() => installHook(root)).toThrow(/not a shell script[\s\S]*bugzero pre-push/);
 
     expect(fs.readFileSync(hookFile(), "utf8")).toBe("#!/usr/bin/env node\nconsole.log('mine');\n");
-    expect(fs.existsSync(`${hookFile()}.opspilot.bak`)).toBe(false);
+    expect(fs.existsSync(`${hookFile()}.bugzero.bak`)).toBe(false);
   });
 
   it("uninstalls back to the person's own hook, and deletes a hook that was only BugZero's", () => {

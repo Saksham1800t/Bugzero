@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
-import { orchestrateAndFix } from "@opspilot/core";
-import { uniqueFilePaths } from "@opspilot/shared";
+import { orchestrateAndFix } from "@bugzero/core";
+import { uniqueFilePaths } from "@bugzero/shared";
 import { MinimalOctokit, openFixPullRequest, RepoRef } from "./open-pull-request";
 
 export interface RunOptions {

@@ -15,7 +15,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero undo", () => {
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-cli-undo-test-"));
     fs.writeFileSync(path.join(dir, "a.ts"), "const a = 10;\n");
-    fs.writeFileSync(path.join(dir, "a.ts.opspilot.bak"), "const a = 1;\n");
+    fs.writeFileSync(path.join(dir, "a.ts.bugzero.bak"), "const a = 1;\n");
   });
 
   afterEach(() => {
@@ -33,7 +33,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero undo", () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("Restored a.ts");
     expect(fs.readFileSync(path.join(dir, "a.ts"), "utf8")).toBe("const a = 1;\n");
-    expect(fs.existsSync(path.join(dir, "a.ts.opspilot.bak"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, "a.ts.bugzero.bak"))).toBe(false);
   });
 
   it("--dry-run changes nothing", () => {
@@ -42,7 +42,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero undo", () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("Would restore a.ts");
     expect(fs.readFileSync(path.join(dir, "a.ts"), "utf8")).toBe("const a = 10;\n");
-    expect(fs.existsSync(path.join(dir, "a.ts.opspilot.bak"))).toBe(true);
+    expect(fs.existsSync(path.join(dir, "a.ts.bugzero.bak"))).toBe(true);
   });
 
   it("works on another folder with --path", () => {
@@ -63,7 +63,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero undo", () => {
 
   it("skips a file edited after the fix, exits 1, and --force restores it", () => {
     // A fingerprint of a different file content, as if BugZero had written something else
-    fs.writeFileSync(path.join(dir, "a.ts.opspilot.bak.sha"), "0".repeat(64) + "\n");
+    fs.writeFileSync(path.join(dir, "a.ts.bugzero.bak.sha"), "0".repeat(64) + "\n");
 
     const skipped = undo();
     expect(skipped.status).toBe(1);
@@ -73,5 +73,28 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero undo", () => {
     const forced = undo("--force");
     expect(forced.status).toBe(0);
     expect(fs.readFileSync(path.join(dir, "a.ts"), "utf8")).toBe("const a = 1;\n");
+  });
+});
+
+describe.skipIf(!fs.existsSync(CLI))("bugzero undo with a backup from before the rename", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-cli-undo-legacy-test-"));
+    fs.writeFileSync(path.join(dir, "a.ts"), "const a = 10;\n");
+    fs.writeFileSync(path.join(dir, "a.ts.opspilot.bak"), "const a = 1;\n");
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("restores the file from <file>.opspilot.bak and removes it", () => {
+    const result = spawnSync(process.execPath, [CLI, "undo"], { cwd: dir, encoding: "utf8", timeout: 60_000 });
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Restored a.ts");
+    expect(fs.readFileSync(path.join(dir, "a.ts"), "utf8")).toBe("const a = 1;\n");
+    expect(fs.existsSync(path.join(dir, "a.ts.opspilot.bak"))).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { providerFor, type ProviderName } from "@opspilot/ai-provider";
+import { providerFor, type ProviderName } from "@bugzero/ai-provider";
 
 export interface ModelAccess {
   /** The service that answers for the model, as a person knows it */

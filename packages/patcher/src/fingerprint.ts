@@ -1,8 +1,6 @@
 import crypto from "crypto";
 import fs from "fs";
-
-/** The suffix of the note saved next to a backup: `<file>.opspilot.bak.sha` holds the fingerprint of the fixed file. */
-export const FINGERPRINT_SUFFIX = ".sha";
+import { FINGERPRINT_SUFFIX } from "./backups";
 
 /** A short, stable fingerprint of some file content (SHA-256, hex). */
 export function fingerprintOf(content: Buffer | string): string {

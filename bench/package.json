@@ -1,5 +1,5 @@
 {
-  "name": "@opspilot/bench",
+  "name": "@bugzero/bench",
   "version": "0.0.0",
   "private": true,
   "description": "Broken sample projects with recorded model replies, to check BugZero's repair loop offline",
@@ -8,8 +8,8 @@
     "bench": "node dist/run.js"
   },
   "dependencies": {
-    "@opspilot/ai-provider": "workspace:*",
-    "@opspilot/analyzers": "workspace:*",
-    "@opspilot/core": "workspace:*"
+    "@bugzero/ai-provider": "workspace:*",
+    "@bugzero/analyzers": "workspace:*",
+    "@bugzero/core": "workspace:*"
   }
 }

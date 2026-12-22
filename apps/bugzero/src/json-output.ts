@@ -1,5 +1,5 @@
-import type { orchestrateAndFix } from "@opspilot/core";
-import { uniqueFilePaths } from "@opspilot/shared";
+import type { orchestrateAndFix } from "@bugzero/core";
+import { uniqueFilePaths } from "@bugzero/shared";
 
 type RescueResult = Awaited<ReturnType<typeof orchestrateAndFix>>;
 

@@ -4,10 +4,34 @@ All notable changes to BugZero are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (pre-1.0: patch releases may add features).
 
-Entries for releases before 0.0.45 are not written up yet; see the
-[GitHub tags](https://github.com/Saksham1800t/Bugzero/tags) for those. A backfill is planned.
+Releases 0.0.1 to 0.0.29 were published before this repository's history begins, so they are not written up.
+The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see the
+[GitHub tags](https://github.com/Saksham1800t/Bugzero/tags) for the exact commits.
 
 ## [Unreleased]
+
+### Changed
+
+- **Backups are now called `<file>.bugzero.bak`.** They were `<file>.opspilot.bak`. The same goes for the fingerprint
+  note next to a backup (`.bugzero.bak.sha`) and for the copy BugZero keeps of your own pre-push hook when it adds to it
+  (`pre-push.bugzero.bak`). Messages, the README, the demo and `bugzero init`'s tip use the new name.
+
+### Deprecated
+
+- **The old backup name, `.opspilot.bak`, is no longer written.** Backups an earlier version left behind still work:
+  `bugzero undo` restores them, the diff of a fix reads them, `watch` ignores them, and they stay protected from edits
+  and out of what is sent to the model. A file that has both gets the new one used and both removed. When a new fix is
+  applied to a file that has an old backup, the old one is removed, as a leftover from an earlier run always was. If a
+  `pre-push.opspilot.bak` exists, it is kept and no second copy is made. Reading the old name stays until a release
+  announces here that it is going.
+- If you ignore `*.opspilot.bak` in `.gitignore`, add `*.bugzero.bak` as well, or the new backups will show up as
+  untracked files.
+
+### Internal
+
+- The workspace packages are now named `@bugzero/*` (they were `@opspilot/*`), and the repository's root package is
+  `bugzero-monorepo`. None of them is published; the `bugzero` package is unchanged by this.
+- The CHANGELOG now has entries for 0.0.30 to 0.0.44.
 
 ## [0.0.85] - 2026-12-21
 
@@ -611,3 +635,136 @@ No existing CLI flag or `.bugzerorc` key was renamed or removed.
   when the machine was busy.
 
 No changes to CLI flags, commands, or the `.bugzerorc` format.
+
+## [0.0.44] - 2026-11-10
+
+### Added
+
+- **`--json` for `hunt` and `rescue`.** Stdout then holds exactly one JSON document and every log line goes to
+  stderr, so the output can be piped. Exit codes do not change. `hunt` reports each step (`build`, `lint`, `test`) as
+  `passed`, `failed` or `skipped`; a failed step includes the command's output and whether it timed out. `rescue`
+  reports an `outcome` of `already-passing`, `fixed`, `failed` or `dry-run`, with the model, the token usage, and the
+  files and root cause of any fix.
+
+### Fixed
+
+- The tip that the `.env` loader (dotenv 17) printed on stdout is switched off. It polluted `bugzero --version` and the
+  JSON output.
+
+## [0.0.43] - 2026-11-06
+
+### Fixed
+
+- **OpenRouter errors are explained correctly.** A rate limit (429) used to be reported as "check your credit balance",
+  and any message that mentioned a "token" could be taken for a low balance. Each case is now recognised by its status
+  and its specific wording, and has its own hint: low credits (402), rate limit (429), a prompt larger than the model's
+  context window, and an unknown model. Suggestions of free models that no longer exist were removed.
+
+## [0.0.42] - 2026-11-04
+
+### Added
+
+- **`--timeout <seconds>` (`-t`)** for `hunt` and `rescue`. A build, lint or test command that runs longer than that is
+  stopped, together with every process it started. A value that is not a positive number is refused before anything runs.
+
+## [0.0.41] - 2026-10-30
+
+### Changed
+
+- **A dry run has its own report.** The `bugzero-report.md` that `--dry-run` writes now says that failures were found,
+  that no fix was attempted and that no file was changed, instead of being worded like a repair that failed. It holds a
+  diagnosis and a suggested fix when a model is available, and the error output when it is not.
+
+## [0.0.40] - 2026-10-28
+
+### Changed
+
+- **`rescue --dry-run` ends as a finished analysis, not a failed repair.** It says that failures were detected, that no
+  fixes were attempted and no files were modified, and to run again without `--dry-run`. The exit code is still 1,
+  because failures were found.
+
+### Internal
+
+- The closing summary of `rescue` moved into its own tested module.
+
+## [0.0.39] - 2026-10-23
+
+### Fixed
+
+- **A project that already passes is reported as such.** `rescue` says "Nothing to fix" instead of describing a fix. The
+  GitHub Action ends successfully with `fixed` set to `false`, and opens no pull request, instead of failing.
+
+## [0.0.38] - 2026-10-20
+
+### Fixed
+
+- **`--max-attempts` is checked.** A value that is not a whole number of 1 or more (`abc`, `0`, `1.5`) is refused with a
+  message. Before, `abc` became NaN, the loop never reached its stop condition, and it kept paying for model calls.
+- **More than about 8 attempts no longer crash.** The workflow engine's default limit of 25 steps ended any run that
+  asked for more; the limit now grows with the number of attempts requested.
+
+## [0.0.37] - 2026-10-18
+
+### Fixed
+
+- **A script the project does not define is skipped, not failed.** A project with no `lint` or `test` script no longer
+  gets a false failure for that step.
+- **Very long logs and very large files are shortened before they are sent to the model.** A log over about 20,000
+  characters keeps its start and its end, a file is cut at 20,000 characters, and file text stops being added once about
+  60,000 characters are in the prompt, so a huge run cannot exceed the model's context window or use up tokens.
+- A folder with no `package.json` is refused with a message that says so, instead of a confusing build failure.
+
+## [0.0.36] - 2026-10-17
+
+### Changed
+
+- `bugzero --version` prints the installed version. It printed a fixed `0.0.1`.
+- The package page is complete: description, author, repository, homepage, bugs link, keywords and a `LICENSE` file.
+- The package now declares the Node.js it needs, **22.12 or later** (`engines`), and the README says so. It had said 18.
+  npm warns on an older Node.
+
+## [0.0.35] - 2026-10-13
+
+### Added
+
+- **Package manager detection.** Build, lint and test run with whichever of npm, pnpm, yarn or bun the project uses.
+
+## [0.0.34] - 2026-09-17
+
+### Changed
+
+- The README has an animated terminal demo, and decorative emoji are gone apart from the logo. Documentation only.
+
+## [0.0.33] - 2026-09-17
+
+### Added
+
+- **GitHub Action.** It runs the repair loop in CI and opens a pull request with the fix, instead of changing a local
+  checkout.
+
+### Changed
+
+- The npm README was redesigned: a quick start, a section on the Action, and the reference collapsed.
+
+## [0.0.32] - 2026-09-17
+
+### Added
+
+- **Multi-file patches.** One attempt can edit several files, and they are applied as one unit: if any patch cannot be
+  applied, every file that attempt touched is put back.
+
+## [0.0.31] - 2026-09-17
+
+### Added
+
+- **Fuzzy patch matching.** When the model's snippet does not match the file word for word, BugZero tries a match that
+  ignores whitespace differences, then the most similar block of lines, before it gives up.
+
+### Internal
+
+- The first unit tests and the first CI workflow.
+- The CLI moved to `apps/bugzero`; an unused package and a stray script were removed.
+
+## [0.0.30] - 2026-09-17
+
+The first release published from this repository, whose history starts here. Nothing else is recorded for it.

@@ -61,7 +61,7 @@
   <g class="groupE">
     <text class="out" x="18" y="265">[BugZero] Patching 1 file: src/sum.ts</text>
     <text class="out" x="18" y="284">[BugZero] Reason:   Fixed subtraction typo in the sum() function</text>
-    <text class="out" x="18" y="303">[BugZero] Backup saved to: src/sum.ts.opspilot.bak</text>
+    <text class="out" x="18" y="303">[BugZero] Backup saved to: src/sum.ts.bugzero.bak</text>
     <text class="out" x="18" y="322">[BugZero] Re-running validation pipeline to verify fix…</text>
   </g>
 

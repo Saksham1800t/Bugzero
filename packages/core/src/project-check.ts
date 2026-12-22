@@ -7,7 +7,7 @@ import {
   usesPytest,
   type PackageManager,
   type StepCommands,
-} from "@opspilot/analyzers";
+} from "@bugzero/analyzers";
 import fs from "fs";
 import path from "path";
 

@@ -1,4 +1,4 @@
-import type { ApprovalDecision, ApprovalHandler, ApprovalRequest } from "@opspilot/shared";
+import type { ApprovalDecision, ApprovalHandler, ApprovalRequest } from "@bugzero/shared";
 import readline from "readline";
 
 export type ApprovalAnswer = "yes" | "no" | "note" | "invalid";

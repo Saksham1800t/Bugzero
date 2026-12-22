@@ -6,8 +6,8 @@ import {
   runValidationPipeline,
   defaultProjectCommands,
   type StepCommands,
-} from "@opspilot/analyzers";
-import { previewAnalysisPrompt, runRepairWorkflow } from "@opspilot/agents";
+} from "@bugzero/analyzers";
+import { previewAnalysisPrompt, runRepairWorkflow } from "@bugzero/agents";
 import {
   checkBudget,
   countCallTokens,
@@ -15,13 +15,13 @@ import {
   type ApprovalHandler,
   type FixResult,
   type TokenBudgetUse,
-} from "@opspilot/shared";
+} from "@bugzero/shared";
 import fs from "fs";
 import path from "path";
 import { pathToFileURL } from "url";
 import { detectFramework } from "./framework-detector";
 import { buildDryRunFallbackReport, buildDryRunMetadata, buildDryRunPrompt } from "./dry-run-report";
-import { getLocalConfig } from "@opspilot/config";
+import { getLocalConfig } from "@bugzero/config";
 import {
   resolveCommands,
   resolveFocusTests,
@@ -34,7 +34,7 @@ import {
   resolveTriageModel,
 } from "./options";
 import { assertProject } from "./project-check";
-import { createProvider } from "@opspilot/ai-provider";
+import { createProvider } from "@bugzero/ai-provider";
 import { buildHuntDiagnosisPrompt, buildRescueFailurePrompt, buildRescueSuccessPrompt } from "./report-prompts";
 
 /** Name of the Markdown report written into the target project by `hunt` and `rescue`. */

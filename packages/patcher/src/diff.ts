@@ -1,6 +1,7 @@
-import { resolveInsideProject } from "@opspilot/shared";
+import { resolveInsideProject } from "@bugzero/shared";
 import fs from "fs";
 import path from "path";
+import { findBackupFor } from "./backups";
 
 /** One file's content before and after a change. */
 export interface FileChange {
@@ -214,7 +215,7 @@ export function renderUnifiedDiff(changes: FileChange | FileChange[], options: D
 
 /**
  * The diff of what a repair changed: each file compared with the original that was saved next to it
- * as `<file>.opspilot.bak` before it was first edited. Files with no backup, files that did not change,
+ * as `<file>.bugzero.bak` (or `<file>.opspilot.bak`, from an earlier version) before it was first edited. Files with no backup, files that did not change,
  * and paths outside the project are skipped.
  */
 export function renderChangesFromBackups(cwd: string, filePaths: string[], options: DiffOptions = {}): string {
@@ -223,9 +224,11 @@ export function renderChangesFromBackups(cwd: string, filePaths: string[], optio
     const resolved = resolveInsideProject(cwd, filePath);
     if (!resolved.ok) continue;
     try {
+      const backup = findBackupFor(resolved.absolutePath);
+      if (backup === undefined) continue;
       changes.push({
         filePath: path.relative(path.resolve(cwd), resolved.absolutePath),
-        before: fs.readFileSync(`${resolved.absolutePath}.opspilot.bak`, "utf-8"),
+        before: fs.readFileSync(backup, "utf-8"),
         after: fs.readFileSync(resolved.absolutePath, "utf-8"),
       });
     } catch {

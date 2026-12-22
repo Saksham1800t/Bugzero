@@ -1,7 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import type { StepCommands } from "@opspilot/analyzers";
+import type { StepCommands } from "@bugzero/analyzers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { assertProject, projectPackageManager } from "./project-check";
 

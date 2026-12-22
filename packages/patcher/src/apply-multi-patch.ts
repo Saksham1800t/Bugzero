@@ -1,6 +1,7 @@
-import type { ProtectedPathRules } from "@opspilot/shared";
+import type { ProtectedPathRules } from "@bugzero/shared";
 import fs from "fs";
 import { applyPatch } from "./apply-patch";
+import { removeLegacyBackup } from "./backups";
 import { saveFingerprint } from "./fingerprint";
 import { MatchStrategy } from "./fuzzy-match";
 import { resolvePatchTargets } from "./patch-targets";
@@ -45,7 +46,7 @@ function rollback(originalContent: Map<string, string>, backupPaths: Set<string>
 
 export interface ApplyPatchesOptions {
   /**
-   * Absolute paths of files whose `.opspilot.bak` already holds their original content because an
+   * Absolute paths of files whose `.bugzero.bak` already holds their original content because an
    * earlier batch in the same run patched them. Their backups are left alone, so the backup always
    * restores what the user had, not the result of an earlier attempt. Any other file gets a fresh
    * backup (replacing a stale one) the first time it is patched.
@@ -136,6 +137,8 @@ export function applyPatches(
     if (noted.has(item.absolutePath)) continue;
     noted.add(item.absolutePath);
     saveFingerprint(item.absolutePath, item.backupPath);
+    // The file now has a backup under the current name, so one an earlier run left under the old name is stale.
+    removeLegacyBackup(item.absolutePath);
   }
 
   return { success: true, applied };

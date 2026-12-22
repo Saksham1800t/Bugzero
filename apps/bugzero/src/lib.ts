@@ -1,4 +1,4 @@
-import { loadProjectEnv } from "@opspilot/config";
+import { loadProjectEnv } from "@bugzero/config";
 import {
   detectFramework,
   orchestrate,
@@ -12,7 +12,7 @@ import {
   resolveTimeoutMs,
   resolveTriageModel,
   resolveWorkspaceTarget,
-} from "@opspilot/core";
+} from "@bugzero/core";
 import path from "path";
 import { buildHuntJson, buildRescueJson, JSON_SCHEMA_VERSION, type HuntJson, type RescueJson } from "./json-output";
 import { withQuietConsole } from "./quiet";

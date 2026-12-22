@@ -1,4 +1,4 @@
-import { projectRelativePaths, resolveInsideProject, type ProtectedPathRules } from "@opspilot/shared";
+import { projectRelativePaths, resolveInsideProject, type ProtectedPathRules } from "@bugzero/shared";
 
 /** What a tool sends back: `text` goes to the model, `summary` tells the person running BugZero what that was. */
 export interface ToolAnswer {

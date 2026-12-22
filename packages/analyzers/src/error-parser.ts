@@ -1,4 +1,4 @@
-import type { ParsedError } from "@opspilot/shared";
+import type { ParsedError } from "@bugzero/shared";
 
 // TypeScript: src/index.ts(10,5): error TS2345: Argument of type ...
 const TS_ERROR_RE = /^(.+)\((\d+),(\d+)\):\s+error\s+TS\d+:\s+(.+)$/gm;

@@ -3,7 +3,7 @@ import {
   isInsideDirectory,
   projectRelativePaths,
   type ProtectedPathRules,
-} from "@opspilot/shared";
+} from "@bugzero/shared";
 import fs from "fs";
 import path from "path";
 import { toolInstructions } from "./tool-instructions";

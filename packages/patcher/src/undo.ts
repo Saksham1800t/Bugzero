@@ -1,9 +1,9 @@
-import { createProtectedPathRules, isInsideDirectory, projectRelativePaths, type ProtectedPathRules } from "@opspilot/shared";
+import { createProtectedPathRules, isInsideDirectory, projectRelativePaths, type ProtectedPathRules } from "@bugzero/shared";
 import fs from "fs";
 import path from "path";
-import { fingerprintOf, FINGERPRINT_SUFFIX } from "./fingerprint";
+import { BACKUP_SUFFIXES, backupSuffixOf, FINGERPRINT_SUFFIX } from "./backups";
+import { fingerprintOf } from "./fingerprint";
 
-const BACKUP_SUFFIX = ".opspilot.bak";
 /** Folders never searched for backups: BugZero does not edit files in them, and they can be huge. */
 const SKIPPED_FOLDERS = new Set(["node_modules", ".git"]);
 
@@ -34,7 +34,10 @@ export interface UndoOptions {
   protection?: ProtectedPathRules;
 }
 
-/** Finds every `<file>.opspilot.bak` under the project, skipping `node_modules`, `.git`, and linked folders. */
+/**
+ * Finds every backup under the project, `<file>.bugzero.bak` and the `<file>.opspilot.bak` an earlier version
+ * wrote, skipping `node_modules`, `.git`, and linked folders.
+ */
 export function findBackups(cwd: string): string[] {
   const found: string[] = [];
   const walk = (dir: string) => {
@@ -48,7 +51,7 @@ export function findBackups(cwd: string): string[] {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (!SKIPPED_FOLDERS.has(entry.name)) walk(full);
-      } else if (entry.isFile() && entry.name.endsWith(BACKUP_SUFFIX)) {
+      } else if (entry.isFile() && backupSuffixOf(entry.name) !== undefined) {
         found.push(full);
       }
     }
@@ -66,6 +69,18 @@ function readFingerprint(backupPath: string): string | undefined {
   }
 }
 
+/** The backups grouped by the file they belong to; for a file with both names, the current one comes first. */
+function backupsByFile(backups: string[]): Map<string, string[]> {
+  const byFile = new Map<string, string[]>();
+  for (const backup of backups) {
+    const target = backup.slice(0, -backupSuffixOf(backup)!.length);
+    byFile.set(target, [...(byFile.get(target) ?? []), backup]);
+  }
+  const rank = (backup: string) => BACKUP_SUFFIXES.indexOf(backupSuffixOf(backup)!);
+  for (const list of byFile.values()) list.sort((a, b) => rank(a) - rank(b));
+  return byFile;
+}
+
 function remove(filePath: string) {
   try {
     fs.unlinkSync(filePath);
@@ -76,7 +91,8 @@ function remove(filePath: string) {
 
 /**
  * Puts every file BugZero changed back as it was, using the backup saved next to it, and removes the backups it
- * used. A file edited after BugZero fixed it is left alone (with its backup) unless `force` is set, so your own
+ * used. A backup an earlier version saved as `<file>.opspilot.bak` works the same; if a file has both, the newer one
+ * is used and both are removed. A file edited after BugZero fixed it is left alone (with its backup) unless `force` is set, so your own
  * later work is not lost. A protected file, or one outside the project, is never written.
  */
 export function undoChanges(cwd: string, options: UndoOptions = {}): UndoEntry[] {
@@ -84,8 +100,8 @@ export function undoChanges(cwd: string, options: UndoOptions = {}): UndoEntry[]
   const protection = options.protection ?? createProtectedPathRules();
   const entries: UndoEntry[] = [];
 
-  for (const backupPath of findBackups(root)) {
-    const target = backupPath.slice(0, -BACKUP_SUFFIX.length);
+  for (const [target, backupPaths] of backupsByFile(findBackups(root))) {
+    const backupPath = backupPaths[0];
     const filePath = path.relative(root, target).split(path.sep).join("/");
     const entry = (status: UndoStatus, detail?: string): UndoEntry => ({ filePath, status, ...(detail ? { detail } : {}) });
 
@@ -126,8 +142,10 @@ export function undoChanges(cwd: string, options: UndoOptions = {}): UndoEntry[]
         continue;
       }
       if (!alreadyOriginal) fs.writeFileSync(target, original);
-      remove(backupPath);
-      remove(backupPath + FINGERPRINT_SUFFIX);
+      for (const used of backupPaths) {
+        remove(used);
+        remove(used + FINGERPRINT_SUFFIX);
+      }
       entries.push(entry("restored"));
     } catch (error: any) {
       entries.push(entry("failed", error?.message ?? String(error)));

@@ -25,7 +25,7 @@ describe("applyPatch", () => {
     expect(result.matchStrategy).toBe("exact");
     expect(fs.readFileSync(filePath, "utf-8")).toBe("const x: number = 1;");
 
-    const backupPath = filePath + ".opspilot.bak";
+    const backupPath = filePath + ".bugzero.bak";
     expect(result.backupPath).toBe(backupPath);
     expect(fs.readFileSync(backupPath, "utf-8")).toBe("const x: number = 'oops';");
   });
@@ -89,7 +89,7 @@ describe("applyPatch", () => {
     expect(result.error).toContain("Search string not found");
     expect(result.error).toContain("fuzzy matching");
     expect(fs.readFileSync(filePath, "utf-8")).toBe("const x = 1;");
-    expect(fs.existsSync(filePath + ".opspilot.bak")).toBe(false);
+    expect(fs.existsSync(filePath + ".bugzero.bak")).toBe(false);
   });
 
   describe("line endings", () => {

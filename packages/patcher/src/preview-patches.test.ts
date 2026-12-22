@@ -41,7 +41,7 @@ describe("previewPatches", () => {
     });
     expect(read("a.ts")).toBe("export const a = 1;\n");
     expect(read("b.ts")).toBe("export const b = 2;\n");
-    expect(fs.existsSync(path.join(dir, "a.ts.opspilot.bak"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, "a.ts.bugzero.bak"))).toBe(false);
   });
 
   it("combines several patches to one file into a single change", () => {

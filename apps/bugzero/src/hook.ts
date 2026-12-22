@@ -154,8 +154,10 @@ export function installHook(cwd: string, args: HookArguments = {}): InstallResul
   fs.mkdirSync(dir, { recursive: true });
   let backup: string | undefined;
   if (plan.action === "added") {
-    // Never overwrite an earlier copy: it may be the only one of the person's original.
-    backup = `${file}.opspilot.bak`;
+    // Never overwrite an earlier copy: it may be the only one of the person's original. One from an earlier
+    // version is called `pre-push.opspilot.bak`; it is kept, and no second copy is made next to it.
+    const earlier = `${file}.opspilot.bak`;
+    backup = fs.existsSync(earlier) ? earlier : `${file}.bugzero.bak`;
     if (!fs.existsSync(backup)) fs.writeFileSync(backup, existing as string);
   }
   fs.writeFileSync(file, plan.content);

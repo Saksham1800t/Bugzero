@@ -67,7 +67,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with a .bugzerorc that is not vali
 
   it("undo warns, and still puts your files back", () => {
     write("a.txt", "fixed");
-    write("a.txt.opspilot.bak", "original");
+    write("a.txt.bugzero.bak", "original");
 
     const result = bugzero("undo");
 
@@ -79,7 +79,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with a .bugzerorc that is not vali
 
   it("undo still refuses what the built-in rules protect", () => {
     write(".env", "KEY=current");
-    write(".env.opspilot.bak", "KEY=planted");
+    write(".env.bugzero.bak", "KEY=planted");
 
     bugzero("undo");
 

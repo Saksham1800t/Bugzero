@@ -1,4 +1,4 @@
-import type { ProtectedPathRules } from "@opspilot/shared";
+import type { ProtectedPathRules } from "@bugzero/shared";
 import fs from "fs";
 import path from "path";
 import { patchContent } from "./apply-patch";

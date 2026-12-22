@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyPatches } from "./apply-multi-patch";
+import { fingerprintOf } from "./fingerprint";
 import { findBackups, undoChanges } from "./undo";
 
 describe("undoChanges", () => {
@@ -41,7 +42,7 @@ describe("undoChanges", () => {
     expect(read("src/a.ts")).toBe("const a = 1;\n");
     expect(read("b.ts")).toBe("const b = 2;\n");
     expect(findBackups(dir)).toEqual([]);
-    expect(exists("src/a.ts.opspilot.bak.sha")).toBe(false);
+    expect(exists("src/a.ts.bugzero.bak.sha")).toBe(false);
   });
 
   it("restores the original after two attempts patched the same file", () => {
@@ -92,7 +93,7 @@ describe("undoChanges", () => {
       expect(entries[0]).toMatchObject({ filePath: "a.ts", status: "edited-since" });
       expect(entries[0].detail).toContain("--force");
       expect(read("a.ts")).toBe("const a = 10; // my own edit\n");
-      expect(exists("a.ts.opspilot.bak")).toBe(true);
+      expect(exists("a.ts.bugzero.bak")).toBe(true);
     });
 
     it("is restored anyway with force", () => {
@@ -100,7 +101,7 @@ describe("undoChanges", () => {
 
       expect(entries).toEqual([{ filePath: "a.ts", status: "restored" }]);
       expect(read("a.ts")).toBe("const a = 1;\n");
-      expect(exists("a.ts.opspilot.bak")).toBe(false);
+      expect(exists("a.ts.bugzero.bak")).toBe(false);
     });
   });
 
@@ -110,12 +111,12 @@ describe("undoChanges", () => {
     write("a.ts", "const a = 1;\n");
 
     expect(undoChanges(dir)).toEqual([{ filePath: "a.ts", status: "restored" }]);
-    expect(exists("a.ts.opspilot.bak")).toBe(false);
+    expect(exists("a.ts.bugzero.bak")).toBe(false);
   });
 
   it("restores a file with no fingerprint note (a backup from an older version)", () => {
     write("a.ts", "new\n");
-    write("a.ts.opspilot.bak", "old\n");
+    write("a.ts.bugzero.bak", "old\n");
 
     expect(undoChanges(dir)).toEqual([{ filePath: "a.ts", status: "restored" }]);
     expect(read("a.ts")).toBe("old\n");
@@ -136,12 +137,12 @@ describe("undoChanges", () => {
 
     expect(undoChanges(dir, { dryRun: true })).toEqual([{ filePath: "a.ts", status: "would-restore" }]);
     expect(read("a.ts")).toBe("const a = 10;\n");
-    expect(exists("a.ts.opspilot.bak")).toBe(true);
+    expect(exists("a.ts.bugzero.bak")).toBe(true);
   });
 
   it("ignores backups inside node_modules and .git", () => {
-    write("node_modules/pkg/index.js.opspilot.bak", "x");
-    write(".git/hooks/pre-commit.opspilot.bak", "x");
+    write("node_modules/pkg/index.js.bugzero.bak", "x");
+    write(".git/hooks/pre-commit.bugzero.bak", "x");
     write("node_modules/pkg/index.js", "y");
 
     expect(findBackups(dir)).toEqual([]);
@@ -151,7 +152,7 @@ describe("undoChanges", () => {
 
   it("restores the settings file from a backup an earlier version left, since undo puts your own content back", () => {
     write(".bugzerorc", '{ "changed": true }');
-    write(".bugzerorc.opspilot.bak", '{ "original": true }');
+    write(".bugzerorc.bugzero.bak", '{ "original": true }');
 
     const entries = undoChanges(dir);
 
@@ -161,7 +162,7 @@ describe("undoChanges", () => {
 
   it("never writes a protected file, even if a backup for it was planted", () => {
     write(".env", "KEY=real\n");
-    write(".env.opspilot.bak", "KEY=planted\n");
+    write(".env.bugzero.bak", "KEY=planted\n");
 
     const entries = undoChanges(dir);
 
@@ -174,7 +175,7 @@ describe("undoChanges", () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-undo-outside-"));
     try {
       fs.writeFileSync(path.join(outside, "x.ts"), "mine\n");
-      fs.writeFileSync(path.join(outside, "x.ts.opspilot.bak"), "theirs\n");
+      fs.writeFileSync(path.join(outside, "x.ts.bugzero.bak"), "theirs\n");
       try {
         fs.symlinkSync(outside, path.join(dir, "link"), "junction");
       } catch {
@@ -196,9 +197,106 @@ describe("undoChanges", () => {
       { filePath: "a.ts", search: "not in the file", replace: "x" },
     ]);
     expect(failed.success).toBe(false);
-    expect(exists("a.ts.opspilot.bak.sha")).toBe(false);
+    expect(exists("a.ts.bugzero.bak.sha")).toBe(false);
 
     applyPatches(dir, [{ filePath: "a.ts", search: "= 1", replace: "= 10" }]);
-    expect(exists("a.ts.opspilot.bak.sha")).toBe(true);
+    expect(exists("a.ts.bugzero.bak.sha")).toBe(true);
+  });
+});
+
+describe("backups left by versions before the rename (<file>.opspilot.bak)", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-undo-legacy-test-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const write = (rel: string, content: string) => {
+    const full = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, content);
+  };
+  const read = (rel: string) => fs.readFileSync(path.join(dir, rel), "utf-8");
+  const exists = (rel: string) => fs.existsSync(path.join(dir, rel));
+
+  it("finds them, and restores the file and removes the backup and its note", () => {
+    write("src/a.ts", "const a = 10;\n");
+    write("src/a.ts.opspilot.bak", "const a = 1;\n");
+    write("src/a.ts.opspilot.bak.sha", fingerprintOf("const a = 10;\n") + "\n");
+    expect(findBackups(dir)).toEqual([path.join(dir, "src", "a.ts.opspilot.bak")]);
+
+    expect(undoChanges(dir)).toEqual([{ filePath: "src/a.ts", status: "restored" }]);
+
+    expect(read("src/a.ts")).toBe("const a = 1;\n");
+    expect(findBackups(dir)).toEqual([]);
+    expect(exists("src/a.ts.opspilot.bak.sha")).toBe(false);
+  });
+
+  it("still leaves a file alone that was edited after the fix, using the old backup's note", () => {
+    write("a.ts", "const a = 11;\n");
+    write("a.ts.opspilot.bak", "const a = 1;\n");
+    write("a.ts.opspilot.bak.sha", fingerprintOf("const a = 10;\n") + "\n");
+
+    const entries = undoChanges(dir);
+
+    expect(entries.map((entry) => entry.status)).toEqual(["edited-since"]);
+    expect(read("a.ts")).toBe("const a = 11;\n");
+    expect(exists("a.ts.opspilot.bak")).toBe(true);
+  });
+
+  it("restores from the new backup when a file has both, and removes both", () => {
+    write("a.ts", "const a = 10;\n");
+    write("a.ts.bugzero.bak", "const a = 1;\n");
+    write("a.ts.opspilot.bak", "const a = 0;\n");
+
+    expect(undoChanges(dir)).toEqual([{ filePath: "a.ts", status: "restored" }]);
+
+    expect(read("a.ts")).toBe("const a = 1;\n");
+    expect(findBackups(dir)).toEqual([]);
+  });
+
+  it("lists one entry for a file with both, and none when it is a dry run that changes nothing", () => {
+    write("a.ts", "const a = 10;\n");
+    write("a.ts.bugzero.bak", "const a = 1;\n");
+    write("a.ts.opspilot.bak", "const a = 0;\n");
+
+    expect(undoChanges(dir, { dryRun: true })).toEqual([{ filePath: "a.ts", status: "would-restore" }]);
+
+    expect(read("a.ts")).toBe("const a = 10;\n");
+    expect(exists("a.ts.bugzero.bak")).toBe(true);
+    expect(exists("a.ts.opspilot.bak")).toBe(true);
+  });
+
+  it("a new fix replaces an old backup left from an earlier run, so the file has just the new one", () => {
+    write("a.ts", "const a = 1;\n");
+    write("a.ts.opspilot.bak", "const a = 0;\n");
+    write("a.ts.opspilot.bak.sha", "0".repeat(64) + "\n");
+
+    applyPatches(dir, [{ filePath: "a.ts", search: "= 1", replace: "= 10" }]);
+
+    expect(exists("a.ts.opspilot.bak")).toBe(false);
+    expect(exists("a.ts.opspilot.bak.sha")).toBe(false);
+    expect(read("a.ts.bugzero.bak")).toBe("const a = 1;\n");
+    expect(undoChanges(dir)).toEqual([{ filePath: "a.ts", status: "restored" }]);
+    expect(read("a.ts")).toBe("const a = 1;\n");
+  });
+
+  it("a failed batch keeps the old backup, since nothing was replaced", () => {
+    write("a.ts", "const a = 1;\n");
+    write("a.ts.opspilot.bak", "const a = 0;\n");
+
+    const result = applyPatches(dir, [
+      { filePath: "a.ts", search: "= 1", replace: "= 10" },
+      { filePath: "a.ts", search: "not in the file", replace: "x" },
+    ]);
+
+    expect(result.success).toBe(false);
+    expect(read("a.ts")).toBe("const a = 1;\n");
+    expect(read("a.ts.opspilot.bak")).toBe("const a = 0;\n");
+    expect(exists("a.ts.bugzero.bak")).toBe(false);
   });
 });

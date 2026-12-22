@@ -1,4 +1,4 @@
-import { parseErrors } from "@opspilot/analyzers";
+import { parseErrors } from "@bugzero/analyzers";
 
 /** The validation steps, in the order they run. A later step failing means the earlier ones now pass. */
 export type PipelineStep = "build" | "lint" | "test" | "none";

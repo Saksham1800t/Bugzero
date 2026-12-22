@@ -1,6 +1,6 @@
 import fs from "fs";
-import { MAX_FILES_PER_REQUEST, MAX_REQUEST_CHARS, MAX_REQUESTED_FILE_CHARS } from "@opspilot/prompts";
-import type { ProtectedPathRules } from "@opspilot/shared";
+import { MAX_FILES_PER_REQUEST, MAX_REQUEST_CHARS, MAX_REQUESTED_FILE_CHARS } from "@bugzero/prompts";
+import type { ProtectedPathRules } from "@bugzero/shared";
 import { fenced, locate, oneLine, type ToolAnswer } from "./access";
 import type { FileRequest } from "./request";
 

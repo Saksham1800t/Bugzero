@@ -26,6 +26,9 @@ export const DEFAULT_UNREADABLE_PATTERNS: readonly string[] = [
   "node_modules/",
   "build/",
   "dist/",
+  "*.bugzero.bak",
+  "*.bugzero.bak.sha",
+  // What the backups were called before the rename; an earlier version may have left some.
   "*.opspilot.bak",
   "*.opspilot.bak.sha",
 ];
@@ -48,6 +51,9 @@ export const DEFAULT_PROTECTED_PATTERNS: readonly string[] = [
   "yarn.lock",
   "bun.lockb",
   "node_modules/",
+  "*.bugzero.bak",
+  "*.bugzero.bak.sha",
+  // What the backups were called before the rename; an earlier version may have left some.
   "*.opspilot.bak",
   "*.opspilot.bak.sha",
 ];

@@ -195,10 +195,10 @@ describe("renderChangesFromBackups", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
-  it("compares each file with the original saved in its .opspilot.bak", () => {
+  it("compares each file with the original saved in its .bugzero.bak", () => {
     fs.mkdirSync(path.join(dir, "src"));
     fs.writeFileSync(path.join(dir, "src", "a.ts"), "export const a = 2;\n");
-    fs.writeFileSync(path.join(dir, "src", "a.ts.opspilot.bak"), "export const a = 1;\n");
+    fs.writeFileSync(path.join(dir, "src", "a.ts.bugzero.bak"), "export const a = 1;\n");
 
     expect(renderChangesFromBackups(dir, ["src/a.ts"])).toBe(
       lines("--- a/src/a.ts", "+++ b/src/a.ts", "@@ -1 +1 @@", "-export const a = 1;", "+export const a = 2;")
@@ -208,8 +208,8 @@ describe("renderChangesFromBackups", () => {
   it("skips files with no backup, files that are unchanged, and files that are missing", () => {
     fs.writeFileSync(path.join(dir, "nobackup.ts"), "x\n");
     fs.writeFileSync(path.join(dir, "same.ts"), "x\n");
-    fs.writeFileSync(path.join(dir, "same.ts.opspilot.bak"), "x\n");
-    fs.writeFileSync(path.join(dir, "gone.ts.opspilot.bak"), "x\n");
+    fs.writeFileSync(path.join(dir, "same.ts.bugzero.bak"), "x\n");
+    fs.writeFileSync(path.join(dir, "gone.ts.bugzero.bak"), "x\n");
 
     expect(renderChangesFromBackups(dir, ["nobackup.ts", "same.ts", "gone.ts", "never-existed.ts"])).toBe("");
   });
@@ -218,11 +218,33 @@ describe("renderChangesFromBackups", () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-diff-outside-"));
     try {
       fs.writeFileSync(path.join(outside, "secret.txt"), "after\n");
-      fs.writeFileSync(path.join(outside, "secret.txt.opspilot.bak"), "before\n");
+      fs.writeFileSync(path.join(outside, "secret.txt.bugzero.bak"), "before\n");
 
       expect(renderChangesFromBackups(dir, [path.join(outside, "secret.txt"), "../" + path.basename(outside) + "/secret.txt"])).toBe("");
     } finally {
       fs.rmSync(outside, { recursive: true, force: true });
     }
+  });
+});
+
+describe("renderChangesFromBackups with a backup from before the rename", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-diff-legacy-test-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("reads <file>.opspilot.bak when there is no .bugzero.bak, and prefers the new one when both exist", () => {
+    fs.writeFileSync(path.join(dir, "a.ts"), "export const a = 2;\n");
+    fs.writeFileSync(path.join(dir, "a.ts.opspilot.bak"), "export const a = 1;\n");
+    const diff = lines("--- a/a.ts", "+++ b/a.ts", "@@ -1 +1 @@", "-export const a = 1;", "+export const a = 2;");
+    expect(renderChangesFromBackups(dir, ["a.ts"])).toBe(diff);
+
+    fs.writeFileSync(path.join(dir, "a.ts.bugzero.bak"), "export const a = 0;\n");
+    expect(renderChangesFromBackups(dir, ["a.ts"])).toContain("-export const a = 0;");
   });
 });

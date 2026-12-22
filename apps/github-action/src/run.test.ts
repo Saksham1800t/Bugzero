@@ -7,7 +7,7 @@ const { mockOrchestrateAndFix } = vi.hoisted(() => ({
   mockOrchestrateAndFix: vi.fn(),
 }));
 
-vi.mock("@opspilot/core", () => ({
+vi.mock("@bugzero/core", () => ({
   orchestrateAndFix: mockOrchestrateAndFix,
 }));
 

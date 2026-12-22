@@ -53,11 +53,11 @@
     "tree-kill": "^1.2.2"
   },
   "devDependencies": {
-    "@opspilot/agents": "workspace:*",
-    "@opspilot/config": "workspace:*",
-    "@opspilot/core": "workspace:*",
-    "@opspilot/patcher": "workspace:*",
-    "@opspilot/shared": "workspace:*"
+    "@bugzero/agents": "workspace:*",
+    "@bugzero/config": "workspace:*",
+    "@bugzero/core": "workspace:*",
+    "@bugzero/patcher": "workspace:*",
+    "@bugzero/shared": "workspace:*"
   },
   "main": "./dist/lib.js",
   "types": "./dist/lib.d.ts",

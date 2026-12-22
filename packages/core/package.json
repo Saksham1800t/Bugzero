@@ -1,5 +1,5 @@
 {
-  "name": "@opspilot/core",
+  "name": "@bugzero/core",
   "version": "0.0.1",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -7,12 +7,12 @@
     "build": "tsup src/index.ts --dts"
   },
   "dependencies": {
-    "@opspilot/agents": "workspace:*",
-    "@opspilot/ai-provider": "workspace:*",
-    "@opspilot/analyzers": "workspace:*",
-    "@opspilot/config": "workspace:*",
-    "@opspilot/prompts": "workspace:*",
-    "@opspilot/shared": "workspace:*",
+    "@bugzero/agents": "workspace:*",
+    "@bugzero/ai-provider": "workspace:*",
+    "@bugzero/analyzers": "workspace:*",
+    "@bugzero/config": "workspace:*",
+    "@bugzero/prompts": "workspace:*",
+    "@bugzero/shared": "workspace:*",
     "execa": "^7.2.0"
   }
 }

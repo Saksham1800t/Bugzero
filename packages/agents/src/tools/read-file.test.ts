@@ -1,8 +1,8 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { MAX_FILES_PER_REQUEST, MAX_REQUEST_CHARS, MAX_REQUESTED_FILE_CHARS } from "@opspilot/prompts";
-import { createProtectedPathRules } from "@opspilot/shared";
+import { MAX_FILES_PER_REQUEST, MAX_REQUEST_CHARS, MAX_REQUESTED_FILE_CHARS } from "@bugzero/prompts";
+import { createProtectedPathRules } from "@bugzero/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readRequestedFiles } from "./read-file";
 
@@ -219,8 +219,8 @@ describe("files that are never shown", () => {
     ".pypirc",
     ".git/config",
     "node_modules/lib/index.js",
-    "src/a.ts.opspilot.bak",
-    "src/a.ts.opspilot.bak.sha",
+    "src/a.ts.bugzero.bak",
+    "src/a.ts.bugzero.bak.sha",
   ])("refuses %s", (file) => {
     write(file, SECRET);
 

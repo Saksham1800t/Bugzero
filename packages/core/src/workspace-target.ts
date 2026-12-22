@@ -1,4 +1,4 @@
-import { discoverWorkspaces, findWorkspaceRoot } from "@opspilot/analyzers";
+import { discoverWorkspaces, findWorkspaceRoot } from "@bugzero/analyzers";
 import fs from "fs";
 import path from "path";
 

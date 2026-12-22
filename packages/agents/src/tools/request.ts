@@ -1,4 +1,4 @@
-import { MAX_SEARCH_TEXT_CHARS } from "@opspilot/prompts";
+import { MAX_SEARCH_TEXT_CHARS } from "@bugzero/prompts";
 import type { SearchRequest } from "./search";
 
 /** One file the model asked to see. Line numbers start at 1 and include both ends. */

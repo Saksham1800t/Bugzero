@@ -1,7 +1,7 @@
-import type { orchestrateAndFix } from "@opspilot/core";
-import { renderChangesFromBackups, type UndoEntry } from "@opspilot/patcher";
+import type { orchestrateAndFix } from "@bugzero/core";
+import { renderChangesFromBackups, type UndoEntry } from "@bugzero/patcher";
 import path from "path";
-import { uniqueFilePaths } from "@opspilot/shared";
+import { uniqueFilePaths } from "@bugzero/shared";
 
 type RescueResult = Awaited<ReturnType<typeof orchestrateAndFix>>;
 
@@ -101,7 +101,7 @@ export function buildChangeDiffLines(cwd: string, result: RescueResult): string[
   if (!result.success || !result.appliedFix) return [];
   const diff = renderChangesFromBackups(cwd, uniqueFilePaths(result.appliedFix.patches));
   if (diff === "") return [];
-  return ["", "Changes (the original of each file is kept next to it as <file>.opspilot.bak):", "", ...diff.split("\n")];
+  return ["", "Changes (the original of each file is kept next to it as <file>.bugzero.bak):", "", ...diff.split("\n")];
 }
 
 /**
@@ -125,7 +125,7 @@ export interface UndoSummary {
 /** Builds what `bugzero undo` prints. Exit code 1 means some file was not restored. */
 export function buildUndoSummary(entries: UndoEntry[], options: { dryRun: boolean }): UndoSummary {
   if (entries.length === 0) {
-    return { exitCode: 0, lines: ["Nothing to undo — no BugZero backups (*.opspilot.bak) were found."] };
+    return { exitCode: 0, lines: ["Nothing to undo — no BugZero backups (*.bugzero.bak) were found."] };
   }
 
   const lines: string[] = [];

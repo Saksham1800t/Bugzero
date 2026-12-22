@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
-import { MAX_SEARCH_MATCHES, MAX_SEARCH_MATCHES_PER_FILE } from "@opspilot/prompts";
-import type { ProtectedPathRules } from "@opspilot/shared";
+import { MAX_SEARCH_MATCHES, MAX_SEARCH_MATCHES_PER_FILE } from "@bugzero/prompts";
+import type { ProtectedPathRules } from "@bugzero/shared";
 import { fenced, locate, oneLine, type ToolAnswer } from "./access";
 
 /** The most files one search looks through. */

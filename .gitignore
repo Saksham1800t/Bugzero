@@ -24,6 +24,7 @@ coverage/
 # BugZero runtime artifacts
 .bugzerorc
 bugzero-report.md
+*.bugzero.bak
 *.opspilot.bak
 
 # Logs

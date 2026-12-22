@@ -1,5 +1,5 @@
 {
-  "name": "@opspilot/prompts",
+  "name": "@bugzero/prompts",
   "version": "0.0.1",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -7,6 +7,6 @@
     "build": "tsup src/index.ts --dts"
   },
   "dependencies": {
-    "@opspilot/shared": "workspace:*"
+    "@bugzero/shared": "workspace:*"
   }
 }

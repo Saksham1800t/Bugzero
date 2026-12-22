@@ -1,4 +1,4 @@
-import type { StepCommands, StepName } from "@opspilot/analyzers";
+import type { StepCommands, StepName } from "@bugzero/analyzers";
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
 

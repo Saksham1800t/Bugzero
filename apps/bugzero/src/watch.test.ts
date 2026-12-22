@@ -39,6 +39,7 @@ describe("isIgnoredPath", () => {
     "bugzero-report.md",
     "packages/a/bugzero-report.md",
     "src/index.ts.opspilot.bak",
+    "src/index.ts.bugzero.bak",
     "src/index.ts~",
     "src/.index.ts.swp",
     "src/index.ts.tmp",
@@ -213,6 +214,7 @@ describe("watchProject", () => {
     emit("dist/index.js");
     emit("bugzero-report.md");
     emit("src/a.ts.opspilot.bak");
+    emit("src/a.ts.bugzero.bak");
     await tick(DEBOUNCE * 3);
 
     expect(check).toHaveBeenCalledTimes(1);

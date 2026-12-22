@@ -1,4 +1,4 @@
-import type { ProtectedPathRules } from "@opspilot/shared";
+import type { ProtectedPathRules } from "@bugzero/shared";
 import { answerToolRequest } from "./index";
 import { parseToolRequest } from "./request";
 

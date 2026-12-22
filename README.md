@@ -41,7 +41,7 @@ That's it — BugZero runs your build, diagnoses the failure, generates a patch,
 Modern applications fail at build and deployment time for reasons that are repetitive, predictable, and ultimately fixable by a knowledgeable agent. BugZero bridges the gap between raw compiler output and working code — automatically.
 
 - **No more debugging the same TypeScript error twice.** The agent reads the error, finds the file, generates the fix, and verifies it.
-- **Safe by design.** Every modified file gets a `.opspilot.bak` backup, and a multi-file fix is applied and rolled back as one atomic unit.
+- **Safe by design.** Every modified file gets a `.bugzero.bak` backup, and a multi-file fix is applied and rolled back as one atomic unit.
 - **Forgiving, not brittle.** If the AI's suggested patch doesn't match the file byte-for-byte, BugZero falls back to whitespace-normalized and similarity-scored matching before giving up.
 - **Model agnostic.** DeepSeek, Claude, Gemini, GPT-4o, Llama, or any model on OpenRouter.
 - **CI-native.** Run it as a GitHub Action instead of a local CLI, and let it open the fix as a PR.
@@ -102,9 +102,9 @@ bugzero rescue
 
 ### Safety
 
-- **Backups on every patch.** Each file BugZero modifies gets a `.opspilot.bak` copy of its original content first. The backup is written once per run, so it always restores what you had, even if the fix took several attempts. A leftover backup from an earlier run is replaced.
+- **Backups on every patch.** Each file BugZero modifies gets a `.bugzero.bak` copy of its original content first. The backup is written once per run, so it always restores what you had, even if the fix took several attempts. A leftover backup from an earlier run is replaced. Before 0.0.86 the backups were called `<file>.opspilot.bak`. `bugzero undo` still restores them, and a new fix replaces one it finds; if you ignored the old name in `.gitignore`, add `*.bugzero.bak` too.
 - **Project boundary.** BugZero only reads and edits files inside the project you point it at. A patch whose path leaves the project (with `../`, an absolute path elsewhere, or a symlink or junction that points out) is refused before any file changes, and the model is told why. Files outside the project are never added to what is sent to the model, even if an error log mentions them.
-- **Protected files.** BugZero never edits secrets (`.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc`, `.pypirc`), `.git/`, CI configuration (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, and similar), lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), `node_modules/`, its own `.opspilot.bak` backups, or its settings file `.bugzerorc`. A patch to one of them is refused before any file changes, and the model is told to fix the problem elsewhere. Secret files are also never sent to the model, even if an error log names them. You can adjust the list in `.bugzerorc` (see Configuration), except that a fix can never edit `.bugzerorc` itself, so it cannot change these rules. Files you add with `protect` also cannot be read or searched by the model when you use `--tools`.
+- **Protected files.** BugZero never edits secrets (`.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc`, `.pypirc`), `.git/`, CI configuration (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`, and similar), lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`), `node_modules/`, its own `.bugzero.bak` backups, or its settings file `.bugzerorc`. A patch to one of them is refused before any file changes, and the model is told to fix the problem elsewhere. Secret files are also never sent to the model, even if an error log names them. You can adjust the list in `.bugzerorc` (see Configuration), except that a fix can never edit `.bugzerorc` itself, so it cannot change these rules. Files you add with `protect` also cannot be read or searched by the model when you use `--tools`.
 - **Dry-run mode.** `bugzero rescue --dry-run` runs validation and error analysis, but makes no fix attempts and never modifies your source files (it still writes a report that diagnoses the failures it found). It exits with code 1 if it found failures and 0 if everything already passes, so you can use it as a check in scripts.
 - **Prompt size limits.** Very long error output and very large source files are shortened before being sent to the model (for logs, the start and end are kept), so a big failure can't exceed the model's context window or waste tokens.
 - **Command timeouts.** `--timeout <seconds>` (available on both `hunt` and `rescue`) stops any build, lint, or test command that runs longer than that. It kills the whole process tree rather than just the shell, so a hung test run cannot linger in the background, and the step is reported as failed along with whatever output it produced. Without it, a command that hangs will hang BugZero too, so it is worth setting in CI.
@@ -290,7 +290,7 @@ bugzero watch --workspace @acme/web --path /path/to/monorepo
 
 - **Nothing is sent to an AI model, and no report is written.** It only runs your own checks. When something fails, it shows the first lines of what the first failing step printed, and suggests `bugzero rescue`.
 - **Saves are grouped.** It waits 500 ms after the last change (`--debounce <ms>`, 0 to 60000) so a burst of saves is one run. A change made while a run is going is not lost: one more run follows it.
-- **What is watched.** The project's folders, except `node_modules`, `dist`, `build`, `out`, `coverage`, `target`, `venv`, `__pycache__` and hidden folders such as `.git`, `.next` and `.vscode`, so a build that writes its output does not set off the next run. Editors' scratch files, `.opspilot.bak` backups and `bugzero-report.md` are ignored too. Settings files such as `.env` and `.bugzerorc` are watched.
+- **What is watched.** The project's folders, except `node_modules`, `dist`, `build`, `out`, `coverage`, `target`, `venv`, `__pycache__` and hidden folders such as `.git`, `.next` and `.vscode`, so a build that writes its output does not set off the next run. Editors' scratch files, `.bugzero.bak` backups and `bugzero-report.md` are ignored too. Settings files such as `.env` and `.bugzerorc` are watched.
 - If the checks cannot run at all (a `.bugzerorc` that is not valid JSON, for example), it says why and keeps watching, so saving the fix runs them again. Press Ctrl+C to stop. `--path`, `--workspace` and `--timeout` work as for `hunt`.
 
 ### `bugzero hook`
@@ -303,7 +303,7 @@ bugzero hook uninstall
 ```
 
 - **What it installs.** A `pre-push` hook that runs `bugzero hunt --no-ai-report`. No AI model is contacted and nothing is sent anywhere. If the build, lint or tests fail, the push is stopped; `git push --no-verify` skips the check once.
-- **If you already have a pre-push hook,** BugZero adds a marked block at the end of it, after your own checks, and keeps a copy of yours as `pre-push.opspilot.bak`. `uninstall` removes only that block. If your hook is not a shell script (a Node script, say) or has an `exit` line, nothing is changed: BugZero prints the lines to add yourself.
+- **If you already have a pre-push hook,** BugZero adds a marked block at the end of it, after your own checks, and keeps a copy of yours as `pre-push.bugzero.bak`. `uninstall` removes only that block. If your hook is not a shell script (a Node script, say) or has an `exit` line, nothing is changed: BugZero prints the lines to add yourself.
 - **If BugZero is not installed on the machine that pushes,** the hook finds it on the PATH or in the project's `node_modules`; if it is in neither, it prints a one-line warning and lets the push go ahead. A failing check still blocks.
 - **Where it goes.** Git's own hooks folder, following `core.hooksPath` and worktrees. `--path`, `--workspace` and `--timeout` are written into the hook (the path relative to the repository), and are checked when you install, not at the first push. Running `install` again updates the block in place.
 - Each run writes `bugzero-report.md` in the project, as `hunt` does; add it to `.gitignore` if you do not want it showing up.
@@ -311,7 +311,7 @@ bugzero hook uninstall
 ### `bugzero rescue`
 Run the full AI-powered repair loop. Detects build failures, generates precise code patches, applies them, and verifies the result.
 
-When it fixes your project, `rescue` prints a diff of exactly what changed in each file, so you can review it at once. The original of every edited file is kept next to it as `<file>.opspilot.bak`, and `bugzero undo` puts everything back.
+When it fixes your project, `rescue` prints a diff of exactly what changed in each file, so you can review it at once. The original of every edited file is kept next to it as `<file>.bugzero.bak`, and `bugzero undo` puts everything back.
 
 ```bash
 bugzero rescue --path /path/to/your/project
@@ -570,7 +570,7 @@ bugzero rescue --workspace packages/ui --path /path/to/monorepo
 ```
 
 - **Packages are found** from `pnpm-workspace.yaml`, or the `workspaces` of the root `package.json` (a list, or Yarn's `{"packages": [...]}`). Patterns such as `packages/*`, `apps/**` and `!packages/legacy` work. If the name matches nothing, BugZero lists the packages it found.
-- **Only that package is touched.** Its build, lint and tests run in its folder, and only files inside it are read, sent to the model, or changed. A fix that needs a change in another package is not possible, and the report says what failed. The `.opspilot.bak` backups are saved next to the changed files, and `bugzero undo --path <the package's folder>` puts them back.
+- **Only that package is touched.** Its build, lint and tests run in its folder, and only files inside it are read, sent to the model, or changed. A fix that needs a change in another package is not possible, and the report says what failed. The `.bugzero.bak` backups are saved next to the changed files, and `bugzero undo --path <the package's folder>` puts them back.
 - **Settings.** The package's own `.bugzerorc` is used if it has one; otherwise the one at the monorepo root, so the model, `protect` list and token limit can be set once for the whole repo. The two files are not merged. `protect`, `allow` and `commands` are read relative to the package folder.
 - **Package manager.** It is taken from the root (its `packageManager` field, or its lockfile), so a package of a pnpm workspace runs `pnpm run build`, not `npm run build`. This also applies when you use `--path packages/web` without `--workspace`; that run does not read the root's `.bugzerorc`.
 

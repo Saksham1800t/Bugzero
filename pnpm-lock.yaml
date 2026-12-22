@@ -73,19 +73,19 @@ importers:
         specifier: ^1.2.2
         version: 1.2.2
     devDependencies:
-      '@opspilot/agents':
+      '@bugzero/agents':
         specifier: workspace:*
         version: link:../../packages/agents
-      '@opspilot/config':
+      '@bugzero/config':
         specifier: workspace:*
         version: link:../../packages/config
-      '@opspilot/core':
+      '@bugzero/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@opspilot/patcher':
+      '@bugzero/patcher':
         specifier: workspace:*
         version: link:../../packages/patcher
-      '@opspilot/shared':
+      '@bugzero/shared':
         specifier: workspace:*
         version: link:../../packages/shared
 
@@ -97,10 +97,10 @@ importers:
       '@actions/github':
         specifier: ^6.0.1
         version: 6.0.1
-      '@opspilot/core':
+      '@bugzero/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@opspilot/shared':
+      '@bugzero/shared':
         specifier: workspace:*
         version: link:../../packages/shared
     devDependencies:
@@ -110,42 +110,42 @@ importers:
 
   bench:
     dependencies:
-      '@opspilot/ai-provider':
+      '@bugzero/ai-provider':
         specifier: workspace:*
         version: link:../packages/ai-provider
-      '@opspilot/analyzers':
+      '@bugzero/analyzers':
         specifier: workspace:*
         version: link:../packages/analyzers
-      '@opspilot/core':
+      '@bugzero/core':
         specifier: workspace:*
         version: link:../packages/core
 
   packages/agents:
     dependencies:
+      '@bugzero/ai-provider':
+        specifier: workspace:*
+        version: link:../ai-provider
+      '@bugzero/analyzers':
+        specifier: workspace:*
+        version: link:../analyzers
+      '@bugzero/config':
+        specifier: workspace:*
+        version: link:../config
+      '@bugzero/patcher':
+        specifier: workspace:*
+        version: link:../patcher
+      '@bugzero/prompts':
+        specifier: workspace:*
+        version: link:../prompts
+      '@bugzero/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@langchain/core':
         specifier: ^1.1.48
         version: 1.1.48(@opentelemetry/api@1.10.0)
       '@langchain/langgraph':
         specifier: ^1.3.2
         version: 1.3.2(@langchain/core@1.1.48(@opentelemetry/api@1.10.0))(zod@4.4.3)
-      '@opspilot/ai-provider':
-        specifier: workspace:*
-        version: link:../ai-provider
-      '@opspilot/analyzers':
-        specifier: workspace:*
-        version: link:../analyzers
-      '@opspilot/config':
-        specifier: workspace:*
-        version: link:../config
-      '@opspilot/patcher':
-        specifier: workspace:*
-        version: link:../patcher
-      '@opspilot/prompts':
-        specifier: workspace:*
-        version: link:../prompts
-      '@opspilot/shared':
-        specifier: workspace:*
-        version: link:../shared
 
   packages/ai-provider:
     dependencies:
@@ -158,7 +158,7 @@ importers:
 
   packages/analyzers:
     dependencies:
-      '@opspilot/shared':
+      '@bugzero/shared':
         specifier: workspace:*
         version: link:../shared
       execa:
@@ -176,22 +176,22 @@ importers:
 
   packages/core:
     dependencies:
-      '@opspilot/agents':
+      '@bugzero/agents':
         specifier: workspace:*
         version: link:../agents
-      '@opspilot/ai-provider':
+      '@bugzero/ai-provider':
         specifier: workspace:*
         version: link:../ai-provider
-      '@opspilot/analyzers':
+      '@bugzero/analyzers':
         specifier: workspace:*
         version: link:../analyzers
-      '@opspilot/config':
+      '@bugzero/config':
         specifier: workspace:*
         version: link:../config
-      '@opspilot/prompts':
+      '@bugzero/prompts':
         specifier: workspace:*
         version: link:../prompts
-      '@opspilot/shared':
+      '@bugzero/shared':
         specifier: workspace:*
         version: link:../shared
       execa:
@@ -200,13 +200,13 @@ importers:
 
   packages/patcher:
     dependencies:
-      '@opspilot/shared':
+      '@bugzero/shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/prompts:
     dependencies:
-      '@opspilot/shared':
+      '@bugzero/shared':
         specifier: workspace:*
         version: link:../shared
 

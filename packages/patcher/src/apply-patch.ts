@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { BACKUP_SUFFIX } from "./backups";
 import { findMatch, MatchStrategy } from "./fuzzy-match";
 import { detectLineEnding, withLineEnding } from "./line-endings";
 
@@ -43,7 +44,8 @@ export function patchContent(original: string, search: string, replace: string, 
 
 /**
  * Applies a search-and-replace patch to a file.
- * Creates a `.opspilot.bak` backup before writing.
+ * Creates a `.bugzero.bak` backup before writing. A backup an earlier version left under the old name
+ * (`.opspilot.bak`) is not touched here: `applyPatches` removes it once the whole batch has been applied.
  *
  * The search text is located with a tiered fallback: an exact substring
  * match first, then a whitespace-normalized line match, then a
@@ -77,7 +79,7 @@ export function applyPatch(
     if (!patched.ok) return { success: false, error: patched.error };
 
     // Write backup first (replacing any older one)
-    const backupPath = absoluteFilePath + ".opspilot.bak";
+    const backupPath = absoluteFilePath + BACKUP_SUFFIX;
     if (options.backup !== false) {
       fs.writeFileSync(backupPath, original, "utf-8");
     }

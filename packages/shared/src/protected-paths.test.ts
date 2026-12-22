@@ -35,6 +35,9 @@ describe("default rules", () => {
     "node_modules/left-pad/index.js",
     "apps/web/node_modules/x/y.js",
     "src/app.ts.opspilot.bak",
+    "src/app.ts.bugzero.bak",
+    "src/app.ts.bugzero.bak.sha",
+    "src/app.ts.opspilot.bak.sha",
   ])("refuses edits to %s", (file) => {
     expect(rules.editBlockedBy(file)).toBeDefined();
   });
@@ -79,6 +82,8 @@ describe("default rules", () => {
     "node_modules/x/index.js",
     "a.ts.opspilot.bak",
     "a.ts.opspilot.bak.sha",
+    "a.ts.bugzero.bak",
+    "a.ts.bugzero.bak.sha",
     "dist/index.js",
     "packages/lib/dist/index.d.ts",
     "build/output.js",

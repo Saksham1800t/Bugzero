@@ -26327,6 +26327,9 @@ var require_dist = __commonJS({
       "node_modules/",
       "build/",
       "dist/",
+      "*.bugzero.bak",
+      "*.bugzero.bak.sha",
+      // What the backups were called before the rename; an earlier version may have left some.
       "*.opspilot.bak",
       "*.opspilot.bak.sha"
     ];
@@ -26344,6 +26347,9 @@ var require_dist = __commonJS({
       "yarn.lock",
       "bun.lockb",
       "node_modules/",
+      "*.bugzero.bak",
+      "*.bugzero.bak.sha",
+      // What the backups were called before the rename; an earlier version may have left some.
       "*.opspilot.bak",
       "*.opspilot.bak.sha"
     ];
@@ -153016,8 +153022,12 @@ var require_dist14 = __commonJS({
     var __toCommonJS2 = (mod) => __copyProps2(__defProp2({}, "__esModule", { value: true }), mod);
     var index_exports = {};
     __export2(index_exports, {
+      BACKUP_SUFFIX: () => BACKUP_SUFFIX,
+      BACKUP_SUFFIXES: () => BACKUP_SUFFIXES,
+      LEGACY_BACKUP_SUFFIX: () => LEGACY_BACKUP_SUFFIX,
       applyPatch: () => applyPatch,
       applyPatches: () => applyPatches,
+      findBackupFor: () => findBackupFor,
       findBackups: () => findBackups,
       findMatch: () => findMatch,
       fingerprintOf: () => fingerprintOf,
@@ -153032,6 +153042,25 @@ var require_dist14 = __commonJS({
     module2.exports = __toCommonJS2(index_exports);
     var import_fs2 = __toESM2(require("fs"));
     var import_path2 = __toESM2(require("path"));
+    var import_fs3 = __toESM2(require("fs"));
+    var BACKUP_SUFFIX = ".bugzero.bak";
+    var LEGACY_BACKUP_SUFFIX = ".opspilot.bak";
+    var FINGERPRINT_SUFFIX = ".sha";
+    var BACKUP_SUFFIXES = [BACKUP_SUFFIX, LEGACY_BACKUP_SUFFIX];
+    function findBackupFor(absoluteFilePath) {
+      return BACKUP_SUFFIXES.map((suffix) => absoluteFilePath + suffix).find((backup) => import_fs3.default.existsSync(backup));
+    }
+    function backupSuffixOf(backupPath) {
+      return BACKUP_SUFFIXES.find((suffix) => backupPath.endsWith(suffix));
+    }
+    function removeLegacyBackup(absoluteFilePath) {
+      for (const leftover of [absoluteFilePath + LEGACY_BACKUP_SUFFIX, absoluteFilePath + LEGACY_BACKUP_SUFFIX + FINGERPRINT_SUFFIX]) {
+        try {
+          import_fs3.default.unlinkSync(leftover);
+        } catch {
+        }
+      }
+    }
     var SIMILARITY_THRESHOLD = 0.85;
     var AMBIGUITY_MARGIN = 0.05;
     var MAX_LINES_FOR_SIMILARITY_PASS = 2e4;
@@ -153174,7 +153203,7 @@ var require_dist14 = __commonJS({
         const original = import_fs2.default.readFileSync(absoluteFilePath, "utf-8");
         const patched = patchContent(original, search, replace, import_path2.default.basename(absoluteFilePath));
         if (!patched.ok) return { success: false, error: patched.error };
-        const backupPath = absoluteFilePath + ".opspilot.bak";
+        const backupPath = absoluteFilePath + BACKUP_SUFFIX;
         if (options.backup !== false) {
           import_fs2.default.writeFileSync(backupPath, original, "utf-8");
         }
@@ -153184,20 +153213,19 @@ var require_dist14 = __commonJS({
         return { success: false, error: err.message };
       }
     }
-    var import_fs3 = __toESM2(require("fs"));
+    var import_fs4 = __toESM2(require("fs"));
     var import_crypto = __toESM2(require("crypto"));
-    var import_fs22 = __toESM2(require("fs"));
-    var FINGERPRINT_SUFFIX = ".sha";
+    var import_fs32 = __toESM2(require("fs"));
     function fingerprintOf(content) {
       return import_crypto.default.createHash("sha256").update(content).digest("hex");
     }
     function saveFingerprint(absoluteFilePath, backupPath) {
       const notePath = backupPath + FINGERPRINT_SUFFIX;
       try {
-        import_fs22.default.writeFileSync(notePath, fingerprintOf(import_fs22.default.readFileSync(absoluteFilePath)) + "\n", "utf-8");
+        import_fs32.default.writeFileSync(notePath, fingerprintOf(import_fs32.default.readFileSync(absoluteFilePath)) + "\n", "utf-8");
       } catch {
         try {
-          import_fs22.default.unlinkSync(notePath);
+          import_fs32.default.unlinkSync(notePath);
         } catch {
         }
       }
@@ -153226,13 +153254,13 @@ var require_dist14 = __commonJS({
     function rollback(originalContent, backupPaths) {
       for (const [absolutePath, content] of originalContent) {
         try {
-          import_fs3.default.writeFileSync(absolutePath, content, "utf-8");
+          import_fs4.default.writeFileSync(absolutePath, content, "utf-8");
         } catch {
         }
       }
       for (const backupPath of backupPaths) {
         try {
-          import_fs3.default.unlinkSync(backupPath);
+          import_fs4.default.unlinkSync(backupPath);
         } catch {
         }
       }
@@ -153254,7 +153282,7 @@ var require_dist14 = __commonJS({
         const absolutePath = absolutePaths[index];
         if (!originalContent.has(absolutePath)) {
           try {
-            originalContent.set(absolutePath, import_fs3.default.readFileSync(absolutePath, "utf-8"));
+            originalContent.set(absolutePath, import_fs4.default.readFileSync(absolutePath, "utf-8"));
           } catch {
             rollback(originalContent, backupPaths);
             return {
@@ -153290,11 +153318,12 @@ var require_dist14 = __commonJS({
         if (noted.has(item.absolutePath)) continue;
         noted.add(item.absolutePath);
         saveFingerprint(item.absolutePath, item.backupPath);
+        removeLegacyBackup(item.absolutePath);
       }
       return { success: true, applied };
     }
     var import_shared22 = require_dist();
-    var import_fs4 = __toESM2(require("fs"));
+    var import_fs5 = __toESM2(require("fs"));
     var import_path22 = __toESM2(require("path"));
     var DEFAULT_CONTEXT = 3;
     var DEFAULT_MAX_LINE_LENGTH = 200;
@@ -153446,17 +153475,19 @@ var require_dist14 = __commonJS({
         const resolved = (0, import_shared22.resolveInsideProject)(cwd, filePath);
         if (!resolved.ok) continue;
         try {
+          const backup = findBackupFor(resolved.absolutePath);
+          if (backup === void 0) continue;
           changes.push({
             filePath: import_path22.default.relative(import_path22.default.resolve(cwd), resolved.absolutePath),
-            before: import_fs4.default.readFileSync(`${resolved.absolutePath}.opspilot.bak`, "utf-8"),
-            after: import_fs4.default.readFileSync(resolved.absolutePath, "utf-8")
+            before: import_fs5.default.readFileSync(backup, "utf-8"),
+            after: import_fs5.default.readFileSync(resolved.absolutePath, "utf-8")
           });
         } catch {
         }
       }
       return renderUnifiedDiff(changes, options);
     }
-    var import_fs5 = __toESM2(require("fs"));
+    var import_fs6 = __toESM2(require("fs"));
     var import_path3 = __toESM2(require("path"));
     function previewPatches(cwd, patches, options = {}) {
       if (patches.length === 0) {
@@ -153470,7 +153501,7 @@ var require_dist14 = __commonJS({
         const absolutePath = targets.absolutePaths[index];
         if (!current.has(absolutePath)) {
           try {
-            const content = import_fs5.default.readFileSync(absolutePath, "utf-8");
+            const content = import_fs6.default.readFileSync(absolutePath, "utf-8");
             originals.set(absolutePath, content);
             current.set(absolutePath, content);
           } catch {
@@ -153492,16 +153523,15 @@ var require_dist14 = __commonJS({
       return { success: true, changes };
     }
     var import_shared3 = require_dist();
-    var import_fs6 = __toESM2(require("fs"));
+    var import_fs7 = __toESM2(require("fs"));
     var import_path4 = __toESM2(require("path"));
-    var BACKUP_SUFFIX = ".opspilot.bak";
     var SKIPPED_FOLDERS = /* @__PURE__ */ new Set(["node_modules", ".git"]);
     function findBackups(cwd) {
       const found = [];
       const walk = (dir) => {
         let entries;
         try {
-          entries = import_fs6.default.readdirSync(dir, { withFileTypes: true });
+          entries = import_fs7.default.readdirSync(dir, { withFileTypes: true });
         } catch {
           return;
         }
@@ -153509,7 +153539,7 @@ var require_dist14 = __commonJS({
           const full = import_path4.default.join(dir, entry.name);
           if (entry.isDirectory()) {
             if (!SKIPPED_FOLDERS.has(entry.name)) walk(full);
-          } else if (entry.isFile() && entry.name.endsWith(BACKUP_SUFFIX)) {
+          } else if (entry.isFile() && backupSuffixOf(entry.name) !== void 0) {
             found.push(full);
           }
         }
@@ -153519,15 +153549,25 @@ var require_dist14 = __commonJS({
     }
     function readFingerprint(backupPath) {
       try {
-        const text = import_fs6.default.readFileSync(backupPath + FINGERPRINT_SUFFIX, "utf-8").trim();
+        const text = import_fs7.default.readFileSync(backupPath + FINGERPRINT_SUFFIX, "utf-8").trim();
         return text === "" ? void 0 : text;
       } catch {
         return void 0;
       }
     }
+    function backupsByFile(backups) {
+      const byFile = /* @__PURE__ */ new Map();
+      for (const backup of backups) {
+        const target = backup.slice(0, -backupSuffixOf(backup).length);
+        byFile.set(target, [...byFile.get(target) ?? [], backup]);
+      }
+      const rank = (backup) => BACKUP_SUFFIXES.indexOf(backupSuffixOf(backup));
+      for (const list of byFile.values()) list.sort((a, b) => rank(a) - rank(b));
+      return byFile;
+    }
     function remove(filePath) {
       try {
-        import_fs6.default.unlinkSync(filePath);
+        import_fs7.default.unlinkSync(filePath);
       } catch {
       }
     }
@@ -153535,8 +153575,8 @@ var require_dist14 = __commonJS({
       const root = import_path4.default.resolve(cwd);
       const protection = options.protection ?? (0, import_shared3.createProtectedPathRules)();
       const entries = [];
-      for (const backupPath of findBackups(root)) {
-        const target = backupPath.slice(0, -BACKUP_SUFFIX.length);
+      for (const [target, backupPaths] of backupsByFile(findBackups(root))) {
+        const backupPath = backupPaths[0];
         const filePath = import_path4.default.relative(root, target).split(import_path4.default.sep).join("/");
         const entry = (status, detail) => ({ filePath, status, ...detail ? { detail } : {} });
         if (!(0, import_shared3.isInsideDirectory)(root, target)) {
@@ -153549,13 +153589,13 @@ var require_dist14 = __commonJS({
           continue;
         }
         try {
-          const original = import_fs6.default.readFileSync(backupPath);
-          const exists = import_fs6.default.existsSync(target);
-          if (exists && !import_fs6.default.statSync(target).isFile()) {
+          const original = import_fs7.default.readFileSync(backupPath);
+          const exists = import_fs7.default.existsSync(target);
+          if (exists && !import_fs7.default.statSync(target).isFile()) {
             entries.push(entry("failed", "It is not a regular file."));
             continue;
           }
-          const current = exists ? import_fs6.default.readFileSync(target) : void 0;
+          const current = exists ? import_fs7.default.readFileSync(target) : void 0;
           const alreadyOriginal = current !== void 0 && current.equals(original);
           if (current !== void 0 && !alreadyOriginal && !options.force) {
             const fixed = readFingerprint(backupPath);
@@ -153570,9 +153610,11 @@ var require_dist14 = __commonJS({
             entries.push(entry("would-restore"));
             continue;
           }
-          if (!alreadyOriginal) import_fs6.default.writeFileSync(target, original);
-          remove(backupPath);
-          remove(backupPath + FINGERPRINT_SUFFIX);
+          if (!alreadyOriginal) import_fs7.default.writeFileSync(target, original);
+          for (const used of backupPaths) {
+            remove(used);
+            remove(used + FINGERPRINT_SUFFIX);
+          }
           entries.push(entry("restored"));
         } catch (error) {
           entries.push(entry("failed", error?.message ?? String(error)));
@@ -153659,7 +153701,7 @@ var require_dist15 = __commonJS({
         default: () => null
       }),
       /**
-       * Absolute paths of files whose `.opspilot.bak` already holds their original content, across ALL attempts.
+       * Absolute paths of files whose `.bugzero.bak` already holds their original content, across ALL attempts.
        * Later attempts leave those backups alone; otherwise a second edit would overwrite the backup with
        * the first attempt's result and the user's original would be lost.
        */

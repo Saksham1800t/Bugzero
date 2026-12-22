@@ -45,7 +45,7 @@ describe("the fixtures folder", () => {
     const folder = path.dirname(fixture.projectDir);
     const files = filesUnder(folder);
 
-    expect(files.filter((file) => /node_modules|(^|\/)dist\/|\.opspilot\.bak|\.env|bugzero-report|\.bugzerorc|Cargo\.lock|(^|\/)target\/|(^|\/)out\/|\.class$|__pycache__/.test(file))).toEqual([]);
+    expect(files.filter((file) => /node_modules|(^|\/)dist\/|\.(bugzero|opspilot)\.bak|\.env|bugzero-report|\.bugzerorc|Cargo\.lock|(^|\/)target\/|(^|\/)out\/|\.class$|__pycache__/.test(file))).toEqual([]);
     for (const file of files) {
       expect(fs.readFileSync(path.join(folder, file), "utf8"), file).not.toContain("\r");
     }

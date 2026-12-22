@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { isGoProject, isJavaProject, isPythonProject, isRustProject } from "@opspilot/analyzers";
+import { isGoProject, isJavaProject, isPythonProject, isRustProject } from "@bugzero/analyzers";
 
 export type Framework =
   | "nextjs"

@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
-import { getLocalConfig, saveLocalConfig } from "@opspilot/config";
-import { describeProject, modelAccess, suggestedModel, type ProjectSummary } from "@opspilot/core";
+import { getLocalConfig, saveLocalConfig } from "@bugzero/config";
+import { describeProject, modelAccess, suggestedModel, type ProjectSummary } from "@bugzero/core";
 import { fetchLiveModelIds, modelChoices } from "./models";
 
 export interface InitOptions {
@@ -100,7 +100,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   log("   bugzero hunt --no-ai-report     check the project (nothing is sent anywhere)");
   log("   bugzero rescue --print-prompt   see exactly what would be sent to the model");
   log("   bugzero rescue                  let the model fix what fails");
-  log("   Tip: keep bugzero-report.md and *.opspilot.bak out of git, for example with a line for each in .gitignore.");
+  log("   Tip: keep bugzero-report.md and *.bugzero.bak out of git, for example with a line for each in .gitignore.");
   log("");
   return { exitCode: 0, outcome, model };
 }

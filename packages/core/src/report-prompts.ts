@@ -1,5 +1,5 @@
-import { truncateLogs } from "@opspilot/prompts";
-import { uniqueFilePaths, type AIFixSuggestion } from "@opspilot/shared";
+import { truncateLogs } from "@bugzero/prompts";
+import { uniqueFilePaths, type AIFixSuggestion } from "@bugzero/shared";
 
 /**
  * The most log text one report prompt may carry. A huge failing run (thousands of test failures, a giant

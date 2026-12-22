@@ -1,7 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { createProtectedPathRules } from "@opspilot/shared";
+import { createProtectedPathRules } from "@bugzero/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildAnalysisPrompt, listContextFiles } from "./analyze-build";
 import { buildTriagePrompt, MAX_TRIAGE_FILES, parseTriageReply } from "./triage";

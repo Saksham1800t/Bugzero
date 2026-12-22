@@ -5,7 +5,7 @@ import {
   hasPackageJson,
   readScripts,
   type StepName,
-} from "@opspilot/analyzers";
+} from "@bugzero/analyzers";
 import { detectFramework } from "./framework-detector";
 import { resolveCommands } from "./options";
 import { projectPackageManager } from "./project-check";

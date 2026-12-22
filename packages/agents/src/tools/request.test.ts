@@ -1,4 +1,4 @@
-import { FILE_REQUEST_EXAMPLE, SEARCH_REQUEST_EXAMPLE } from "@opspilot/prompts";
+import { FILE_REQUEST_EXAMPLE, SEARCH_REQUEST_EXAMPLE } from "@bugzero/prompts";
 import { describe, expect, it } from "vitest";
 import { parseToolRequest } from "./request";
 

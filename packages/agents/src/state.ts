@@ -1,6 +1,6 @@
 import { Annotation } from "@langchain/langgraph";
-import type { StepCommands } from "@opspilot/analyzers";
-import type { AIFixSuggestion, ApprovalHandler } from "@opspilot/shared";
+import type { StepCommands } from "@bugzero/analyzers";
+import type { AIFixSuggestion, ApprovalHandler } from "@bugzero/shared";
 import type { ProgressTracker } from "./progress";
 
 export const GraphState = Annotation.Root({
@@ -42,7 +42,7 @@ export const GraphState = Annotation.Root({
     default: () => null,
   }),
   /**
-   * Absolute paths of files whose `.opspilot.bak` already holds their original content, across ALL attempts.
+   * Absolute paths of files whose `.bugzero.bak` already holds their original content, across ALL attempts.
    * Later attempts leave those backups alone; otherwise a second edit would overwrite the backup with
    * the first attempt's result and the user's original would be lost.
    */

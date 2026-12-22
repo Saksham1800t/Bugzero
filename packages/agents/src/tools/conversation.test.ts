@@ -1,7 +1,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { createProtectedPathRules } from "@opspilot/shared";
+import { createProtectedPathRules } from "@bugzero/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runToolConversation } from "./conversation";
 

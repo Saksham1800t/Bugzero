@@ -60,7 +60,7 @@ export interface MinimalOctokit {
  * entirely through the GitHub REST API (no local git checkout needed). All
  * files land in a single commit via the Git Data API (blobs → tree →
  * commit → ref update), so the fix lands atomically, the same way
- * `@opspilot/patcher`'s multi-file patches are applied on disk.
+ * `@bugzero/patcher`'s multi-file patches are applied on disk.
  */
 export async function openFixPullRequest(
   options: OpenFixPullRequestOptions

@@ -14,7 +14,7 @@ const { scriptedReplies, receivedPrompts, receivedOptions, modelReports } = vi.h
   modelReports: { extra: {} as Record<string, unknown>, failFor: undefined as string | undefined },
 }));
 
-vi.mock("@opspilot/ai-provider", () => ({
+vi.mock("@bugzero/ai-provider", () => ({
   createProvider: () => ({
     async invoke(prompt: string, options: { maxTokens?: number; model?: string; cwd?: string } = {}) {
       receivedPrompts.push(prompt);
@@ -29,7 +29,7 @@ vi.mock("@opspilot/ai-provider", () => ({
   }),
 }));
 
-import { undoChanges } from "@opspilot/patcher";
+import { undoChanges } from "@bugzero/patcher";
 import { previewAnalysisPrompt, runRepairWorkflow } from "./workflow";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -113,8 +113,8 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
     expect(state.success).toBe(true);
     expect(fs.readFileSync(path.join(projectDir, "a.txt"), "utf8")).toBe("state: FIXED-AGAIN\n");
     // Restoring the backup must bring back what the user had, not the result of attempt 1.
-    expect(fs.readFileSync(path.join(projectDir, "a.txt.opspilot.bak"), "utf8")).toBe("state: broken\n");
-    expect(fs.readFileSync(path.join(projectDir, "b.txt.opspilot.bak"), "utf8")).toBe("state: broken\n");
+    expect(fs.readFileSync(path.join(projectDir, "a.txt.bugzero.bak"), "utf8")).toBe("state: broken\n");
+    expect(fs.readFileSync(path.join(projectDir, "b.txt.bugzero.bak"), "utf8")).toBe("state: broken\n");
   });
 
   it("undo puts the whole project back as it was after a repair that took two attempts", async () => {
@@ -132,7 +132,7 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
     expect(entries.map((entry) => entry.status)).toEqual(["restored", "restored"]);
     expect(fs.readFileSync(path.join(projectDir, "a.txt"), "utf8")).toBe("state: broken\n");
     expect(fs.readFileSync(path.join(projectDir, "b.txt"), "utf8")).toBe("state: broken\n");
-    expect(fs.readdirSync(projectDir).filter((name) => name.includes(".opspilot.bak"))).toEqual([]);
+    expect(fs.readdirSync(projectDir).filter((name) => name.includes(".bugzero.bak"))).toEqual([]);
   });
 
   describe("stopping early when attempts make no progress", () => {
@@ -818,7 +818,7 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
       expect(state.declinedFixes).toBe(2);
       expect(state.appliedFix).toBeNull();
       expect(onDisk("a.txt")).toBe("state: broken\n");
-      expect(fs.existsSync(path.join(projectDir, "a.txt.opspilot.bak"))).toBe(false);
+      expect(fs.existsSync(path.join(projectDir, "a.txt.bugzero.bak"))).toBe(false);
     });
 
     it("does not ask about a fix that could not be applied, and reports the failure to the model as usual", async () => {
@@ -879,7 +879,7 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
     const state = await runRepairWorkflow({ cwd: projectDir, logs: "error: a.txt is still broken", maxAttempts: 4 });
 
     expect(fs.readFileSync(path.join(projectDir, ".env"), "utf8")).toBe("API_KEY=broken\n");
-    expect(fs.existsSync(path.join(projectDir, ".env.opspilot.bak"))).toBe(false);
+    expect(fs.existsSync(path.join(projectDir, ".env.bugzero.bak"))).toBe(false);
     expect(state.success).toBe(true);
     expect(state.appliedFix?.patches.map((p) => p.filePath)).toEqual(["a.txt", "b.txt"]);
   });
@@ -1102,7 +1102,7 @@ describe("repair workflow end to end (fake model, real patcher and pipeline)", (
 
       expect(state.success).toBe(false);
       expect(fs.readFileSync(path.join(projectDir, "a.txt"), "utf8")).toBe("state: broken\n");
-      expect(fs.existsSync(path.join(projectDir, "a.txt.opspilot.bak"))).toBe(false);
+      expect(fs.existsSync(path.join(projectDir, "a.txt.bugzero.bak"))).toBe(false);
     });
 
     it("does not apply the protect list of the project's own folder instead", async () => {

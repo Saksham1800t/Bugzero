@@ -1,6 +1,6 @@
 import { StateGraph, START, END } from "@langchain/langgraph";
 import { GraphState } from "./state";
-import { createProvider } from "@opspilot/ai-provider";
+import { createProvider } from "@bugzero/ai-provider";
 import {
   buildAnalysisPrompt,
   buildTriagePrompt,
@@ -8,9 +8,9 @@ import {
   MAX_TRIAGE_FILES,
   MIN_FILES_TO_TRIAGE,
   parseTriageReply,
-} from "@opspilot/prompts";
-import { getProtectionSettings } from "@opspilot/config";
-import { applyPatches, previewPatches, renderUnifiedDiff } from "@opspilot/patcher";
+} from "@bugzero/prompts";
+import { getProtectionSettings } from "@bugzero/config";
+import { applyPatches, previewPatches, renderUnifiedDiff } from "@bugzero/patcher";
 import {
   planFocusedTests,
   runFocusedTests,
@@ -18,7 +18,7 @@ import {
   usableFocusedResult,
   type PipelineResult,
   type StepCommands,
-} from "@opspilot/analyzers";
+} from "@bugzero/analyzers";
 import { describeSnapshot, recordAttempt, snapshotOf, startTracking, type PipelineStep } from "./progress";
 import { runToolConversation } from "./tools/conversation";
 import {
@@ -27,7 +27,7 @@ import {
   createProtectedPathRules,
   type AIFixSuggestion,
   type ApprovalHandler,
-} from "@opspilot/shared";
+} from "@bugzero/shared";
 
 const provider = createProvider();
 

@@ -161,7 +161,7 @@ describe("buildChangeDiffLines", () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "bugzero-summary-diff-test-"));
     fs.mkdirSync(path.join(dir, "src"));
     fs.writeFileSync(path.join(dir, "src", "index.ts"), "export const a = 2;\n");
-    fs.writeFileSync(path.join(dir, "src", "index.ts.opspilot.bak"), "export const a = 1;\n");
+    fs.writeFileSync(path.join(dir, "src", "index.ts.bugzero.bak"), "export const a = 1;\n");
   });
 
   afterEach(() => {
@@ -189,7 +189,7 @@ describe("buildChangeDiffLines", () => {
     expect(lines).toContain("-export const a = 1;");
     expect(lines).toContain("+export const a = 2;");
     expect(lines.filter((l) => l === "--- a/src/index.ts")).toHaveLength(1);
-    expect(lines.join("\n")).toMatch(/\.opspilot\.bak/); // says where the originals are kept
+    expect(lines.join("\n")).toMatch(/\.bugzero\.bak/); // says where the originals are kept
   });
 
   it("has nothing to show when the repair did not succeed or changed no file", () => {
@@ -198,7 +198,7 @@ describe("buildChangeDiffLines", () => {
   });
 
   it("shows nothing when the originals are not there", () => {
-    fs.rmSync(path.join(dir, "src", "index.ts.opspilot.bak"));
+    fs.rmSync(path.join(dir, "src", "index.ts.bugzero.bak"));
 
     expect(buildChangeDiffLines(dir, fixed)).toEqual([]);
   });
@@ -237,7 +237,7 @@ describe("buildUndoSummary", () => {
   it("says so when there is nothing to undo", () => {
     expect(buildUndoSummary([], { dryRun: false })).toEqual({
       exitCode: 0,
-      lines: ["Nothing to undo — no BugZero backups (*.opspilot.bak) were found."],
+      lines: ["Nothing to undo — no BugZero backups (*.bugzero.bak) were found."],
     });
   });
 

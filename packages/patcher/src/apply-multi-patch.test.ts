@@ -2,7 +2,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createProtectedPathRules } from "@opspilot/shared";
+import { createProtectedPathRules } from "@bugzero/shared";
 import { applyPatches } from "./apply-multi-patch";
 
 describe("applyPatches", () => {
@@ -56,7 +56,7 @@ describe("applyPatches", () => {
     // a.ts must be restored to its original content, not left half-patched.
     expect(read("a.ts")).toBe("export const a = 1;");
     expect(read("b.ts")).toBe("export const b = 2;");
-    expect(fs.existsSync(path.join(tmpDir, "a.ts.opspilot.bak"))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, "a.ts.bugzero.bak"))).toBe(false);
   });
 
   it("composes multiple sequential patches to the same file", () => {
@@ -106,7 +106,7 @@ describe("applyPatches", () => {
   });
 
   describe("backups hold the original content", () => {
-    const backupOf = (relPath: string) => path.join(tmpDir, relPath + ".opspilot.bak");
+    const backupOf = (relPath: string) => path.join(tmpDir, relPath + ".bugzero.bak");
 
     it("keeps the true original when one batch patches the same file twice", () => {
       write("a.ts", "let x = 1;\nlet y = 2;");
@@ -186,7 +186,7 @@ describe("applyPatches", () => {
         expect(result.error).toContain(`"${file}"`);
         expect(result.error).toMatch(/protected/i);
         expect(read(file)).toBe("value: original");
-        expect(fs.existsSync(path.join(tmpDir, file + ".opspilot.bak"))).toBe(false);
+        expect(fs.existsSync(path.join(tmpDir, file + ".bugzero.bak"))).toBe(false);
       }
     );
 
@@ -210,7 +210,7 @@ describe("applyPatches", () => {
       expect(result.success).toBe(false);
       expect(read("a.ts")).toBe("export const a = 1;");
       expect(read(".env")).toBe("KEY=original");
-      expect(fs.existsSync(path.join(tmpDir, "a.ts.opspilot.bak"))).toBe(false);
+      expect(fs.existsSync(path.join(tmpDir, "a.ts.bugzero.bak"))).toBe(false);
     });
 
     it("still edits ordinary files", () => {
@@ -304,7 +304,7 @@ describe("applyPatches", () => {
       expect(result.success).toBe(false);
       expect(result.error).toContain("outside the project");
       expect(fs.readFileSync(outside, "utf-8")).toBe("original");
-      expect(fs.existsSync(outside + ".opspilot.bak")).toBe(false);
+      expect(fs.existsSync(outside + ".bugzero.bak")).toBe(false);
     });
 
     it("refuses an absolute path outside the project", () => {
@@ -341,7 +341,7 @@ describe("applyPatches", () => {
 
       expect(result.success).toBe(false);
       expect(read("a.ts")).toBe("export const a = 1;");
-      expect(fs.existsSync(path.join(tmpDir, "a.ts.opspilot.bak"))).toBe(false);
+      expect(fs.existsSync(path.join(tmpDir, "a.ts.bugzero.bak"))).toBe(false);
       expect(fs.readFileSync(outside, "utf-8")).toBe("original");
     });
 

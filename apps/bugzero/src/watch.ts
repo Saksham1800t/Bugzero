@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { REPORT_FILENAME } from "@opspilot/core";
+import { REPORT_FILENAME } from "@bugzero/core";
 import { stepLabel, type StepResultLike } from "./summary";
 
 /** The result of one check (build, lint or tests), as `hunt` gets it. */
@@ -25,7 +25,7 @@ export type StartWatcher = (dir: string, onChange: (relativePath: string | null)
 const IGNORED_FOLDERS = new Set(["node_modules", "dist", "build", "out", "coverage", "target", "__pycache__", "venv"]);
 
 /** Files an editor or BugZero leaves behind while it works. A change to one is not a change to the project. */
-const IGNORED_FILE = /(?:~|\.swp|\.swx|\.tmp|\.opspilot\.bak)$|^\.DS_Store$|^\.#|^#.*#$/;
+const IGNORED_FILE = /(?:~|\.swp|\.swx|\.tmp|\.bugzero\.bak|\.opspilot\.bak)$|^\.DS_Store$|^\.#|^#.*#$/;
 
 /** Whether a folder, by its name, is left out of watching. Hidden folders (.git, .next, .turbo, .vscode) are. */
 export function isIgnoredFolder(name: string): boolean {

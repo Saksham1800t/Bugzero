@@ -1,8 +1,8 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { MAX_SEARCH_MATCHES, MAX_SEARCH_MATCHES_PER_FILE } from "@opspilot/prompts";
-import { createProtectedPathRules } from "@opspilot/shared";
+import { MAX_SEARCH_MATCHES, MAX_SEARCH_MATCHES_PER_FILE } from "@bugzero/prompts";
+import { createProtectedPathRules } from "@bugzero/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { searchProject } from "./search";
 
@@ -157,7 +157,7 @@ describe("what is never searched", () => {
     "node_modules/lib/index.js",
     "dist/index.js",
     "packages/a/build/out.js",
-    "src/a.ts.opspilot.bak",
+    "src/a.ts.bugzero.bak",
   ];
 
   it("leaves secrets, git, dependencies, build output and backups out of a search", () => {
