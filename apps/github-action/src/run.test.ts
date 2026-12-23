@@ -20,6 +20,7 @@ function createMockOctokit(): MinimalOctokit {
       git: {
         getRef: vi.fn().mockResolvedValue({ data: { object: { sha: "base-sha" } } }),
         createRef: vi.fn().mockResolvedValue({}),
+        getCommit: vi.fn().mockResolvedValue({ data: { tree: { sha: "base-tree" } } }),
         createBlob: vi.fn().mockResolvedValue({ data: { sha: "blob-sha" } }),
         createTree: vi.fn().mockResolvedValue({ data: { sha: "tree-sha" } }),
         createCommit: vi.fn().mockResolvedValue({ data: { sha: "commit-sha" } }),

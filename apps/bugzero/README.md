@@ -151,13 +151,15 @@ jobs:
       - uses: pnpm/action-setup@v4 # or npm/yarn — whatever installs your project's deps
       - run: pnpm install
 
-      - uses: Saksham1800t/Bugzero@v1
+      - uses: Saksham1800t/Bugzero@v0.0.87
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           base-branch: ${{ github.event.workflow_run.head_branch }}
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 ```
+
+Once, in the repository's **Settings → Actions → General**, turn on **Allow GitHub Actions to create and approve pull requests**. Without it GitHub refuses to open the pull request. Pin a release tag as above; each release from 0.0.87 on has one.
 
 It commits every changed file as a single atomic commit via the GitHub API — no local git push needed — then opens the PR. Full input/output reference: [`apps/github-action`](https://github.com/Saksham1800t/Bugzero/tree/main/apps/github-action).
 

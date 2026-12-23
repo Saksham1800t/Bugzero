@@ -7,6 +7,8 @@ export interface FileChange {
   /** Path relative to the repository root */
   path: string;
   content: string;
+  /** Commit it as an executable file */
+  executable?: boolean;
 }
 
 export interface OpenFixPullRequestOptions {
@@ -35,11 +37,12 @@ export interface MinimalOctokit {
     git: {
       getRef(params: RepoRef & { ref: string }): Promise<{ data: { object: { sha: string } } }>;
       createRef(params: RepoRef & { ref: string; sha: string }): Promise<unknown>;
+      getCommit(params: RepoRef & { commit_sha: string }): Promise<{ data: { tree: { sha: string } } }>;
       createBlob(params: RepoRef & { content: string; encoding: string }): Promise<{ data: { sha: string } }>;
       createTree(
         params: RepoRef & {
           base_tree: string;
-          tree: { path: string; mode: "100644"; type: "blob"; sha: string }[];
+          tree: { path: string; mode: "100644" | "100755"; type: "blob"; sha: string }[];
         }
       ): Promise<{ data: { sha: string } }>;
       createCommit(
@@ -79,11 +82,14 @@ export async function openFixPullRequest(
   const tree = await Promise.all(
     files.map(async (file) => {
       const blob = await octokit.rest.git.createBlob({ ...repo, content: file.content, encoding: "utf-8" });
-      return { path: file.path, mode: "100644" as const, type: "blob" as const, sha: blob.data.sha };
+      const mode = file.executable ? ("100755" as const) : ("100644" as const);
+      return { path: file.path, mode, type: "blob" as const, sha: blob.data.sha };
     })
   );
 
-  const newTree = await octokit.rest.git.createTree({ ...repo, base_tree: baseSha, tree });
+  // The new tree is the base commit's tree with these files replaced.
+  const baseCommit = await octokit.rest.git.getCommit({ ...repo, commit_sha: baseSha });
+  const newTree = await octokit.rest.git.createTree({ ...repo, base_tree: baseCommit.data.tree.sha, tree });
 
   const commit = await octokit.rest.git.createCommit({
     ...repo,

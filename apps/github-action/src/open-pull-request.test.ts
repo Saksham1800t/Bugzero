@@ -7,6 +7,7 @@ function createMockOctokit(): MinimalOctokit {
       git: {
         getRef: vi.fn().mockResolvedValue({ data: { object: { sha: "base-sha" } } }),
         createRef: vi.fn().mockResolvedValue({}),
+        getCommit: vi.fn().mockResolvedValue({ data: { tree: { sha: "base-tree" } } }),
         createBlob: vi
           .fn()
           .mockImplementation(async ({ content }: { content: string }) => ({
@@ -65,7 +66,7 @@ describe("openFixPullRequest", () => {
     expect(octokit.rest.git.createTree).toHaveBeenCalledWith({
       owner: "acme",
       repo: "widgets",
-      base_tree: "base-sha",
+      base_tree: "base-tree",
       tree: [
         { path: "src/a.ts", mode: "100644", type: "blob", sha: "blob-sha-for:export const a = 1;" },
         { path: "src/b.ts", mode: "100644", type: "blob", sha: "blob-sha-for:export const b = 2;" },
@@ -95,6 +96,24 @@ describe("openFixPullRequest", () => {
       base: "main",
       body: "details",
     });
+  });
+
+  it("commits an executable file as one", async () => {
+    await openFixPullRequest({
+      octokit,
+      repo: { owner: "acme", repo: "widgets" },
+      baseBranch: "main",
+      branchName: "bugzero-fix-123",
+      commitMessage: "fix",
+      prTitle: "fix",
+      prBody: "fix",
+      files: [{ path: "bin/cli.js", content: "x", executable: true }],
+    });
+
+    expect(octokit.rest.git.getCommit).toHaveBeenCalledWith({ owner: "acme", repo: "widgets", commit_sha: "base-sha" });
+    expect(octokit.rest.git.createTree).toHaveBeenCalledWith(
+      expect.objectContaining({ tree: [expect.objectContaining({ path: "bin/cli.js", mode: "100755" })] })
+    );
   });
 
   it("throws without calling the API when there are no files to commit", async () => {

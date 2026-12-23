@@ -3,6 +3,7 @@ import path from "path";
 import { orchestrateAndFix } from "@bugzero/core";
 import { uniqueFilePaths } from "@bugzero/shared";
 import { MinimalOctokit, openFixPullRequest, RepoRef } from "./open-pull-request";
+import { isExecutable, repositoryPath, repositoryRoot } from "./repository";
 
 export interface RunOptions {
   cwd: string;
@@ -40,10 +41,15 @@ export async function run(options: RunOptions): Promise<RunResult> {
   }
 
   // The working tree already holds every attempt's edits, so commit each touched file's current content once.
-  const files = uniqueFilePaths(result.appliedFix.patches).map((filePath) => ({
-    path: filePath,
-    content: fs.readFileSync(path.resolve(cwd, filePath), "utf-8"),
-  }));
+  const root = repositoryRoot(cwd);
+  const files = uniqueFilePaths(result.appliedFix.patches).map((filePath) => {
+    const repoPath = repositoryPath(root, cwd, filePath);
+    return {
+      path: repoPath,
+      content: fs.readFileSync(path.resolve(cwd, filePath), "utf-8"),
+      executable: isExecutable(root, repoPath),
+    };
+  });
 
   const fileList = files.map((f) => `- \`${f.path}\``).join("\n");
   const branchName = `${branchPrefix}-${Date.now()}`;

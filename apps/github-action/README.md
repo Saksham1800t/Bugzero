@@ -31,13 +31,15 @@ jobs:
       - uses: pnpm/action-setup@v4 # or npm/yarn — whatever installs your project's deps
       - run: pnpm install
 
-      - uses: Saksham1800t/Bugzero@v1
+      - uses: Saksham1800t/Bugzero@v0.0.87
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           base-branch: ${{ github.event.workflow_run.head_branch }}
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 ```
+
+Once, in the repository's **Settings → Actions → General**, turn on **Allow GitHub Actions to create and approve pull requests**. Without it GitHub refuses to open the pull request. Pin a release tag as above; each release from 0.0.87 on has one.
 
 Your dependencies must already be installed before this step runs — the Action analyzes and fixes the checked-out project, it doesn't install anything for you.
 
@@ -66,4 +68,4 @@ Also requires an `OPENROUTER_API_KEY` environment variable (see the root [README
 pnpm --filter @bugzero/github-action build
 ```
 
-`dist/index.js` is committed to this repository (unlike every other package here) because GitHub Actions loads `action.yml` and the bundled entrypoint directly from the repo at a given ref — there's no install step. **Rebuild and commit `dist/` whenever `src/` changes.** (The bundle isn't byte-identical across platforms/Node versions — esbuild's output for module resolution ordering can differ between Windows and Linux — so CI doesn't diff-check it; treat a stale bundle as a review-time thing to catch, the same way you'd catch a forgotten `git add`.)
+`dist/index.js` is committed to this repository (unlike every other package here) because GitHub Actions loads `action.yml` and the bundled entrypoint directly from the repo at a given ref — there's no install step. **Rebuild and commit `dist/` whenever `src/` changes.** The `action.yml` at the repository's root is what `uses: Saksham1800t/Bugzero@<tag>` reads; it is a copy of the one here with the bundle's path changed, and a test keeps them the same. (The bundle isn't byte-identical across platforms/Node versions — esbuild's output for module resolution ordering can differ between Windows and Linux — so CI doesn't diff-check it; treat a stale bundle as a review-time thing to catch, the same way you'd catch a forgotten `git add`.)

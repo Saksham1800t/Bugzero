@@ -10,6 +10,24 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+### Fixed
+
+- **The GitHub Action can now be used as the README shows.** `uses: Saksham1800t/Bugzero@v1` could not work: there was no
+  `action.yml` at the repository's root. There is one now, and the README names a release tag, `@v0.0.87`. The `v1`
+  tag still holds 0.0.33 and should not be used; it moves with 1.0.0.
+- **The Action puts files in the right place when `path` is a subfolder.** A fix to `web/src/a.ts` was committed to the
+  pull request as a new file at `src/a.ts`.
+- **The Action keeps an executable file executable.** A fixed script lost the bit in the pull request.
+- The Action gives GitHub the base commit's tree, as its API asks, when it builds the commit.
+
+### Changed
+
+- The Action runs on **Node.js 24**. GitHub's runners no longer have Node.js 20.
+
+### Added
+
+- [docs/STABILITY.md](docs/STABILITY.md): what stays the same from 1.0.0 on, and how something is deprecated.
+
 ## [0.0.86] - 2026-12-22
 
 ### Changed
