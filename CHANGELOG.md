@@ -10,6 +10,8 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+## [0.0.87] - 2026-12-23
+
 ### Fixed
 
 - **The GitHub Action can now be used as the README shows.** `uses: Saksham1800t/Bugzero@v1` could not work: there was no
