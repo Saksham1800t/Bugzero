@@ -40,7 +40,7 @@ interface CommonOptions {
 }
 
 export interface HuntOptions extends CommonOptions {
-  /** Set to false to write the report without contacting an AI model (default: true). */
+  /** Set to true to have an AI model diagnose failures in the report (default: `.bugzerorc`, else false). */
   aiReport?: boolean;
 }
 
@@ -92,7 +92,7 @@ function target(options: CommonOptions) {
 
 /**
  * Runs the project's build, lint and tests and reports each one. Changes no files except the report, and contacts no
- * model with `aiReport: false`. Rejects, with an Error saying why, when it cannot run at all.
+ * model unless `aiReport: true` (or the project's `.bugzerorc` asks for it). Rejects, with an Error saying why, when it cannot run at all.
  */
 export function hunt(options: HuntOptions = {}): Promise<HuntResult> {
   return withQuietConsole(options.log, async () => {

@@ -21,15 +21,15 @@ newer version, the code is the final word.
   model first, which may belong to another service than your main model. See
   [With --triage-model](#with---triage-model).
 - Nothing is sent when your project already passes.
-- You can see the exact text first with `bugzero rescue --print-prompt`, and keep `hunt` fully offline with
-  `bugzero hunt --no-ai-report`.
+- You can see the exact text first with `bugzero rescue --print-prompt`. `hunt` contacts no model unless you ask
+  it to with `--ai-report`.
 - There is no telemetry, analytics or update check.
 
 ## When something is sent
 
 | Command | What is sent | When |
 |---|---|---|
-| `bugzero hunt` | The output of the failed checks (build, lint, test), shortened to about 20,000 characters in total | Only if a check fails. Turn it off with `--no-ai-report` |
+| `bugzero hunt` | The output of the failed checks (build, lint, test), shortened to about 20,000 characters in total | Only if you ask, with `--ai-report` or `"aiReport": true` in `.bugzerorc`, and a check fails. `--no-ai-report` overrides the setting |
 | `hunt()` and `rescue()` from code | The same as the commands of those names: they are the same code, and nothing else is sent | As for the command |
 | `bugzero hook` | **Nothing.** It writes a git hook into your repository; the hook runs `hunt --no-ai-report` on each push, which contacts no model | Never sends |
 | `bugzero watch` | **Nothing.** It runs your build, lint and tests again on each change, and contacts no model | Never sends |
@@ -128,11 +128,12 @@ the offer made to the model, but not what it will go on to ask for.
 
 ## Keep it local
 
-- `bugzero hunt --no-ai-report` makes no network call. The report still lists each check and its raw output.
+- `bugzero hunt` contacts no model. The report lists each check and its raw output. If a project's `.bugzerorc`
+  sets `"aiReport": true`, `--no-ai-report` overrides it.
 - Add file patterns to `protect` in `.bugzerorc` to stop BugZero from editing them, or from reading and searching
   them with `--tools`. Keep secrets out of your logs and out of any file an error would mention.
 - `rescue` cannot fix anything without a model, so it has no offline mode yet. Use `--print-prompt` to review
-  what it would send, or `hunt --no-ai-report` to stay offline.
+  what it would send, or `hunt` to check without one.
 
 ## Limits you should know about
 

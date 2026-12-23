@@ -108,7 +108,7 @@ describe("report prompts", () => {
       mockRunLint.mockResolvedValue(passing);
       mockRunTests.mockResolvedValue(failing("2 tests failed"));
 
-      await orchestrate({ cwd: projectDir });
+      await orchestrate({ cwd: projectDir, aiReport: true });
 
       expect(sentPrompt()).toMatchSnapshot();
     });
@@ -154,7 +154,7 @@ describe("report prompts", () => {
       mockRunLint.mockResolvedValue(failing(`LINT-START ${HUGE} LINT-END`));
       mockRunTests.mockResolvedValue(failing(`TEST-START ${HUGE} TEST-END`));
 
-      await orchestrate({ cwd: projectDir });
+      await orchestrate({ cwd: projectDir, aiReport: true });
 
       const prompt = sentPrompt();
       expect(prompt.length).toBeLessThan(CAP);
@@ -199,7 +199,7 @@ describe("report prompts", () => {
   });
 });
 
-describe("hunt with --no-ai-report", () => {
+describe("hunt and the AI report", () => {
   let projectDir: string;
 
   beforeEach(() => {
@@ -236,16 +236,50 @@ describe("hunt with --no-ai-report", () => {
     expect(text).toContain("1 test failed");
   });
 
-  it("says the AI report was turned off, not that an AI call failed", async () => {
+  it("says no AI model was asked, not that an AI call failed", async () => {
     await orchestrate({ cwd: projectDir, aiReport: false });
 
     const text = report();
-    expect(text).toMatch(/turned off/i);
+    expect(text).toMatch(/no AI model was asked/i);
     expect(text).not.toMatch(/AI call failed/i);
   });
 
-  it("still calls the AI by default, so existing behaviour is unchanged", async () => {
+  const configure = (config: unknown) => fs.writeFileSync(path.join(projectDir, ".bugzerorc"), JSON.stringify(config));
+
+  it("calls no AI model by default, and the report says how to ask for a diagnosis", async () => {
     await orchestrate({ cwd: projectDir });
+
+    expect(mockInvoke).not.toHaveBeenCalled();
+    expect(report()).toContain("bugzero hunt --ai-report");
+    expect(report()).toContain("Cannot find name 'foo'");
+  });
+
+  it('calls the AI when .bugzerorc has "aiReport": true', async () => {
+    configure({ aiReport: true });
+
+    await orchestrate({ cwd: projectDir });
+
+    expect(mockInvoke).toHaveBeenCalledTimes(1);
+    expect(report()).toContain("AI DIAGNOSIS");
+  });
+
+  it("lets aiReport: false beat .bugzerorc", async () => {
+    configure({ aiReport: true });
+
+    await orchestrate({ cwd: projectDir, aiReport: false });
+
+    expect(mockInvoke).not.toHaveBeenCalled();
+  });
+
+  it("refuses a .bugzerorc value that is not true or false, without calling a model", async () => {
+    configure({ aiReport: "yes" });
+
+    await expect(orchestrate({ cwd: projectDir })).rejects.toThrow("aiReport in .bugzerorc must be true or false");
+    expect(mockInvoke).not.toHaveBeenCalled();
+  });
+
+  it("calls the AI when asked to", async () => {
+    await orchestrate({ cwd: projectDir, aiReport: true });
 
     expect(mockInvoke).toHaveBeenCalledTimes(1);
     expect(report()).toContain("AI DIAGNOSIS");
@@ -975,7 +1009,7 @@ describe("a settings file that cannot be used", () => {
   });
 
   it.each([
-    ["hunt", () => orchestrate({ cwd: projectDir })],
+    ["hunt --ai-report", () => orchestrate({ cwd: projectDir, aiReport: true })],
     ["rescue", () => orchestrateAndFix({ cwd: projectDir })],
     ["rescue --dry-run", () => orchestrateAndFix({ cwd: projectDir, dryRun: true })],
     ["rescue --print-prompt", () => orchestrateAndFix({ cwd: projectDir, printPrompt: true })],
@@ -1013,7 +1047,7 @@ describe("a folder with no package.json", () => {
   const configure = (config: object) => fs.writeFileSync(path.join(projectDir, ".bugzerorc"), JSON.stringify(config));
 
   it.each([
-    ["hunt", () => orchestrate({ cwd: projectDir })],
+    ["hunt --ai-report", () => orchestrate({ cwd: projectDir, aiReport: true })],
     ["rescue", () => orchestrateAndFix({ cwd: projectDir })],
   ])("is refused by %s without commands, naming both ways forward", async (_name, run) => {
     await expect(run()).rejects.toThrow("No package.json found");

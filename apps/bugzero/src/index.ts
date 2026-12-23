@@ -88,7 +88,8 @@ program
   .option("-p, --path <dir>", "Path to the target project", ".")
   .option("-w, --workspace <package>", "In a monorepo: work on one package, by its name or folder (--path is the monorepo's root)")
   .option("-t, --timeout <seconds>", TIMEOUT_DESCRIPTION)
-  .option("--no-ai-report", "Do not contact an AI model: write the report with the raw logs only")
+  .option("--ai-report", "Ask an AI model to diagnose failures in the report (sends the error output to it)")
+  .option("--no-ai-report", "Do not contact an AI model (the default); overrides aiReport in .bugzerorc")
   .option("--json", JSON_DESCRIPTION)
   .action(async (opts) => {
     const json: boolean = opts.json === true;

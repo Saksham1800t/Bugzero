@@ -97,7 +97,7 @@ export async function runInit(options: InitOptions): Promise<InitResult> {
   log("");
   for (const line of accessLines(model, env)) log(line);
   log("\nNext steps:");
-  log("   bugzero hunt --no-ai-report     check the project (nothing is sent anywhere)");
+  log("   bugzero hunt                    check the project (no AI model unless you ask)");
   log("   bugzero rescue --print-prompt   see exactly what would be sent to the model");
   log("   bugzero rescue                  let the model fix what fails");
   log("   Tip: keep bugzero-report.md and *.bugzero.bak out of git, for example with a line for each in .gitignore.");

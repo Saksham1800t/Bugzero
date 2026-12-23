@@ -54,6 +54,18 @@ describe("bugzero as a library", () => {
       expect(fs.existsSync(result.reportPath)).toBe(true);
     });
 
+    it("asks no AI model unless told to, as the command does", async () => {
+      failing();
+      const report = () => fs.readFileSync(path.join(dir, "bugzero-report.md"), "utf8");
+
+      await hunt({ path: dir });
+      expect(report()).toContain("bugzero hunt --ai-report");
+      expect(report()).not.toMatch(/AI call failed/);
+
+      await hunt({ path: dir, aiReport: true });
+      expect(report()).toMatch(/AI call failed/);
+    });
+
     it("resolves, not rejects, when a check fails, with its output", async () => {
       failing();
 

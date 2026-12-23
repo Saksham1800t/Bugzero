@@ -57,7 +57,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero init and vibe", () => {
     expect(result.stdout).toContain("npm run build");
     expect(result.stdout).toContain("Created .bugzerorc");
     expect(result.stdout).toContain("OPENROUTER_API_KEY");
-    expect(result.stdout).toContain("bugzero hunt --no-ai-report");
+    expect(result.stdout).toContain("bugzero hunt ");
   });
 
   it("init --yes follows the one key that is set", async () => {

@@ -151,7 +151,7 @@ jobs:
       - uses: pnpm/action-setup@v4 # or npm/yarn — whatever installs your project's deps
       - run: pnpm install
 
-      - uses: Saksham1800t/Bugzero@v0.0.87
+      - uses: Saksham1800t/Bugzero@v1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           base-branch: ${{ github.event.workflow_run.head_branch }}
@@ -159,7 +159,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 ```
 
-Once, in the repository's **Settings → Actions → General**, turn on **Allow GitHub Actions to create and approve pull requests**. Without it GitHub refuses to open the pull request. Pin a release tag as above; each release from 0.0.87 on has one.
+Once, in the repository's **Settings → Actions → General**, turn on **Allow GitHub Actions to create and approve pull requests**. Without it GitHub refuses to open the pull request. `@v1` follows the newest 1.x release. To stay on one release, use its own tag, such as `@v1.0.0`.
 
 It commits every changed file as a single atomic commit via the GitHub API — no local git push needed — then opens the PR. Full input/output reference: [`apps/github-action`](apps/github-action/README.md).
 
@@ -275,12 +275,13 @@ Run build, lint, and test checks. Reports all failures without modifying any fil
 bugzero hunt --path /path/to/your/project
 ```
 
-When a check fails, `hunt` asks an AI model to write the diagnosis in `bugzero-report.md`, which sends your error logs to your AI provider. To keep `hunt` fully offline, add `--no-ai-report`: the report is still written, with the status of each check and the raw logs, and no network call is made.
+`hunt` contacts no AI model and needs no key: `bugzero-report.md` gets the status of each check and the raw logs. For a diagnosis written by a model, ask for one, which sends the error output to your AI provider:
+
 ```bash
-bugzero hunt --no-ai-report
+bugzero hunt --ai-report
 ```
 
-> **Heads-up for 1.0:** `hunt` will stop calling an AI model by default, and the AI diagnosis will become opt-in. Until then nothing changes unless you pass `--no-ai-report`.
+To have it every time, set `"aiReport": true` in `.bugzerorc`; `--no-ai-report` then skips it for one run. Before 1.0.0 the diagnosis was on unless you passed `--no-ai-report`.
 
 ### `bugzero watch`
 Runs the build, lint and tests, then again each time you save a file, and shows the result of each run. It is `hunt` on a loop, for keeping an eye on a project while you work.
@@ -432,7 +433,7 @@ bugzero hunt --json | jq -e '.schemaVersion == 1' >/dev/null || echo "this scrip
 ```ts
 import { hunt, rescue } from "bugzero";
 
-const checked = await hunt({ path: ".", aiReport: false });
+const checked = await hunt({ path: "." });
 if (!checked.success) {
   const repaired = await rescue({ maxAttempts: 2, maxTokens: 20000 });
   console.log(repaired.outcome, repaired.fix?.files);
@@ -456,7 +457,7 @@ BugZero runs your build, lint and tests on your own machine. The only time your 
 - **What is sent:** the error output of the failing command and the contents of the project's source files that output mentions (each shortened to a size limit), plus your project folder's path. With `--tools`, also the files and search results the model asks for. Nothing is sent when your project already passes.
 - **What is never sent:** files outside your project, secret files (`.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc`, `.pypirc`), `node_modules`, build output and `.git`. With `--tools`, files you list in `protect` are never read or searched either. BugZero cannot recognise a secret by its content, so a password that your build prints is sent like any other text.
 - **See it first:** `bugzero rescue --print-prompt` prints the exact prompt and sends nothing.
-- **Stay offline:** `bugzero hunt --no-ai-report` makes no network call.
+- **Stay offline:** `bugzero hunt` and `bugzero watch` contact no AI model. Only `hunt --ai-report` (or `"aiReport": true`) and `rescue` do.
 - There is no telemetry, analytics or update check.
 
 The full list, with sizes and limits, is in [docs/PRIVACY.md](https://github.com/Saksham1800t/Bugzero/blob/main/docs/PRIVACY.md).

@@ -3,6 +3,8 @@ import path from "path";
 
 export interface BugZeroConfig {
   model?: string;
+  /** Set to true to have an AI model diagnose failures in the `hunt` report (not set means no model is contacted). */
+  aiReport?: boolean;
   /** Extra file patterns BugZero must never edit (added to the built-in protected list). */
   protect?: string[];
   /** Built-in protected patterns that this project permits BugZero to edit. */

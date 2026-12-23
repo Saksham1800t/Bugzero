@@ -2,13 +2,27 @@
 
 All notable changes to BugZero are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/) (pre-1.0: patch releases may add features).
+[Semantic Versioning](https://semver.org/). Before 1.0.0, patch releases could add features.
 
 Releases 0.0.1 to 0.0.29 were published before this repository's history begins, so they are not written up.
 The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see the
 [GitHub tags](https://github.com/Saksham1800t/Bugzero/tags) for the exact commits.
 
 ## [Unreleased]
+
+The first stable release. What stays the same from here on is in [docs/STABILITY.md](docs/STABILITY.md).
+
+### Changed
+
+- **`hunt` no longer contacts an AI model unless you ask.** As announced, the diagnosis in `bugzero-report.md` is now
+  opt-in: pass `--ai-report`, or set `"aiReport": true` in `.bugzerorc`. Without it the report holds the status of each
+  check and the raw logs, and no key is needed. `hunt()` from code follows the same rule; pass `aiReport: true`.
+  `--no-ai-report` still works and overrides the setting. `rescue` is unchanged.
+
+### Added
+
+- `--ai-report` for `hunt`, and the `aiReport` setting in `.bugzerorc`.
+- **`uses: Saksham1800t/Bugzero@v1`** now works for the GitHub Action, and `v1` follows the newest 1.x release.
 
 ## [0.0.87] - 2026-12-23
 

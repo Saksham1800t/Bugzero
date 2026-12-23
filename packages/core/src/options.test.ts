@@ -4,6 +4,7 @@ import {
   DEFAULT_MAX_TOOL_REQUESTS,
   DEFAULT_PATIENCE,
   resolveCommands,
+  resolveAiReport,
   resolveFocusTests,
   resolveMaxAttempts,
   resolveMaxTokens,
@@ -140,6 +141,31 @@ describe("resolveMaxTokens", () => {
 
   it("does not let a bad .bugzerorc value matter when the flag is valid", () => {
     expect(resolveMaxTokens(1000, "nonsense")).toBe(1000);
+  });
+});
+
+describe("resolveAiReport", () => {
+  it("is off when nothing is set, so hunt contacts no model unless asked", () => {
+    expect(resolveAiReport(undefined, undefined)).toBe(false);
+  });
+
+  it("uses the .bugzerorc value when there is no flag", () => {
+    expect(resolveAiReport(undefined, true)).toBe(true);
+    expect(resolveAiReport(undefined, false)).toBe(false);
+  });
+
+  it("lets the flag beat .bugzerorc", () => {
+    expect(resolveAiReport(false, true)).toBe(false);
+    expect(resolveAiReport(true, false)).toBe(true);
+  });
+
+  it.each([
+    ["text", "yes"],
+    ["a number", 1],
+    ["null", null],
+    ["a list", [true]],
+  ])("rejects %s in .bugzerorc, naming the file", (_label, value) => {
+    expect(() => resolveAiReport(undefined, value)).toThrow("aiReport in .bugzerorc must be true or false");
   });
 });
 

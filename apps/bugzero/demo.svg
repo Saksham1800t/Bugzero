@@ -1,4 +1,4 @@
-<svg viewBox="0 0 700 520" xmlns="http://www.w3.org/2000/svg" font-family="SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace">
+<svg viewBox="0 0 700 539" xmlns="http://www.w3.org/2000/svg" font-family="SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace">
   <title>bugzero rescue demo</title>
   <desc>Illustrative animation of "bugzero rescue" fixing a small TypeScript error. Log lines are the tool's real output format; the example error is a stand-in, not a captured recording.</desc>
 
@@ -28,7 +28,7 @@
     .groupG { animation: gG 14s ease-in-out infinite; }
   </style>
 
-  <rect x="0" y="0" width="700" height="520" rx="10" fill="#0d1117" />
+  <rect x="0" y="0" width="700" height="539" rx="10" fill="#0d1117" />
   <rect x="0" y="0" width="700" height="34" rx="10" fill="#161b22" />
   <rect x="0" y="24" width="700" height="10" fill="#161b22" />
 
@@ -45,37 +45,38 @@
     <text class="out" x="18" y="83">🤖 BugZero Fix</text>
     <text class="out" x="18" y="102">   Path:        ./demo-project</text>
     <text class="out" x="18" y="121">   Framework:   typescript</text>
-    <text class="out" x="18" y="140">   Max attempts: 3</text>
+    <text class="out" x="18" y="140">   Package manager: npm</text>
+    <text class="out" x="18" y="159">   Max attempts: 3</text>
   </g>
 
   <g class="groupC">
-    <text class="out" x="18" y="169">[BugZero] Running validation pipeline in: ./demo-project</text>
-    <text class="out" x="18" y="188">[BugZero] Running build...</text>
-    <text class="out" x="18" y="207">[BugZero] Detected 1 error(s) (type: typescript)</text>
+    <text class="out" x="18" y="188">[BugZero] Running validation pipeline in: ./demo-project</text>
+    <text class="out" x="18" y="207">[BugZero] Running build...</text>
+    <text class="out" x="18" y="226">[BugZero] Detected 1 error(s) (type: typescript)</text>
   </g>
 
   <g class="groupD">
-    <text class="out" x="18" y="236">[BugZero] Attempt 1/3 — asking AI…</text>
+    <text class="out" x="18" y="255">[BugZero] Attempt 1/3 — asking AI…</text>
   </g>
 
   <g class="groupE">
-    <text class="out" x="18" y="265">[BugZero] Patching 1 file: src/sum.ts</text>
-    <text class="out" x="18" y="284">[BugZero] Reason:   Fixed subtraction typo in the sum() function</text>
-    <text class="out" x="18" y="303">[BugZero] Backup saved to: src/sum.ts.bugzero.bak</text>
-    <text class="out" x="18" y="322">[BugZero] Re-running validation pipeline to verify fix…</text>
+    <text class="out" x="18" y="284">[BugZero] Patching 1 file: src/sum.ts</text>
+    <text class="out" x="18" y="303">[BugZero] Reason:   Fixed subtraction typo in the sum() function</text>
+    <text class="out" x="18" y="322">[BugZero] Backup saved to: src/sum.ts.bugzero.bak</text>
+    <text class="out" x="18" y="341">[BugZero] Re-running validation pipeline to verify fix…</text>
   </g>
 
   <g class="groupF">
-    <text class="ok" x="18" y="351">[BugZero] ✅ Validation succeeded!</text>
+    <text class="ok" x="18" y="370">[BugZero] ✅ Validation succeeded!</text>
   </g>
 
   <g class="groupG">
-    <text class="dim" x="18" y="380">──────────────────────────────────────────────</text>
-    <text class="ok" x="18" y="399">✅ Build fixed after 1 attempt(s)!</text>
-    <text class="out" x="18" y="418">   Model:  deepseek/deepseek-chat</text>
-    <text class="out" x="18" y="437">   Tokens: Prompt: 812 | Completion: 96 | Total: 908</text>
-    <text class="out" x="18" y="456">   File:   src/sum.ts</text>
-    <text class="out" x="18" y="475">   Reason: Fixed subtraction typo in the sum() function</text>
-    <text class="out" x="18" y="494">   Root cause: sum() used the - operator instead of +</text>
+    <text class="dim" x="18" y="399">──────────────────────────────────────────────</text>
+    <text class="ok" x="18" y="418">✅ Build fixed after 1 attempt(s)!</text>
+    <text class="out" x="18" y="437">   Model:  deepseek/deepseek-chat</text>
+    <text class="out" x="18" y="456">   Tokens: Prompt: 812 | Completion: 96 | Total: 908</text>
+    <text class="out" x="18" y="475">   File:   src/sum.ts</text>
+    <text class="out" x="18" y="494">   Reason: Fixed subtraction typo in the sum() function</text>
+    <text class="out" x="18" y="513">   Root cause: sum() used the - operator instead of +</text>
   </g>
 </svg>

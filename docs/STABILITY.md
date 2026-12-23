@@ -1,9 +1,6 @@
 # Stability promise
 
-This takes effect with **BugZero 1.0.0**. Releases before it (0.0.x) may still change anything, although in practice
-flags, commands and settings have been kept.
-
-From 1.0.0, BugZero follows [Semantic Versioning](https://semver.org/): a change that breaks something listed under
+From **1.0.0**, BugZero follows [Semantic Versioning](https://semver.org/): a change that breaks something listed under
 "What is promised" needs a new major version.
 
 ## What is promised
@@ -12,7 +9,7 @@ From 1.0.0, BugZero follows [Semantic Versioning](https://semver.org/): a change
   `hook uninstall`, with the flags `--help` lists. A pre-push hook installed by one 1.x release keeps working with
   later ones.
 - **Exit codes:** `0` when everything passes or was fixed, `1` otherwise.
-- **Settings:** the keys of `.bugzerorc` (`model`, `protect`, `allow`, `patience`, `focusTests`, `maxTokens`, `tools`,
+- **Settings:** the keys of `.bugzerorc` (`model`, `aiReport`, `protect`, `allow`, `patience`, `focusTests`, `maxTokens`, `tools`,
   `maxToolRequests`, `triageModel`, `commands`) and what they mean.
 - **Environment variables:** `OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` and
   `OLLAMA_HOST`.
@@ -21,6 +18,8 @@ From 1.0.0, BugZero follows [Semantic Versioning](https://semver.org/): a change
 - **Library:** `hunt()` and `rescue()`, their options, their results and the exported types.
 - **GitHub Action:** its inputs (`path`, `max-attempts`, `timeout`, `base-branch`, `github-token`) and outputs
   (`fixed`, `pull-request-url`).
+- **No model unless the command needs one:** `hunt` contacts a model only when asked to, and `watch`, `undo` and
+  the pre-push hook never do.
 - **Safety defaults:** the files BugZero never edits or sends to a model do not get fewer without a major version.
   Protecting more files is not a breaking change.
 - **Backups:** `undo` restores the backups any 1.x release made, and the older `.opspilot.bak` ones.

@@ -72,3 +72,19 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git tag "v${{ steps.version.outputs.local }}"
           git push origin "v${{ steps.version.outputs.local }}"
+
+      # `uses: Saksham1800t/Bugzero@v1` reads the major tag, so it moves to each new release of that major version.
+      # Not for 0.x, and not for a pre-release such as 1.1.0-beta.1.
+      - name: Move the major version tag
+        if: steps.version.outputs.changed == 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.local }}
+        run: |
+          MAJOR="v${VERSION%%.*}"
+          if [[ "$MAJOR" == "v0" || "$VERSION" == *-* ]]; then exit 0; fi
+          git tag --force "$MAJOR"
+          git push --force origin "refs/tags/$MAJOR" || {
+            echo "::error::Published $VERSION, but could not move the $MAJOR tag. Move it by hand: git tag -f $MAJOR v$VERSION && git push -f origin $MAJOR"
+            exit 1
+          }

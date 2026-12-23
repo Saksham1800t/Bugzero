@@ -5,6 +5,7 @@ export { describeProject, type ProjectSummary, type StepPlan } from "./project-s
 export { resolveWorkspaceTarget, type WorkspaceTarget } from "./workspace-target";
 export { modelAccess, suggestedModel, SUGGESTED, type ModelAccess } from "./model-access";
 export {
+  resolveAiReport,
   resolveFocusTests,
   resolveMaxAttempts,
   resolveMaxTokens,

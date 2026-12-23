@@ -31,7 +31,7 @@ jobs:
       - uses: pnpm/action-setup@v4 # or npm/yarn — whatever installs your project's deps
       - run: pnpm install
 
-      - uses: Saksham1800t/Bugzero@v0.0.87
+      - uses: Saksham1800t/Bugzero@v1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           base-branch: ${{ github.event.workflow_run.head_branch }}
@@ -39,7 +39,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
 ```
 
-Once, in the repository's **Settings → Actions → General**, turn on **Allow GitHub Actions to create and approve pull requests**. Without it GitHub refuses to open the pull request. Pin a release tag as above; each release from 0.0.87 on has one.
+Once, in the repository's **Settings → Actions → General**, turn on **Allow GitHub Actions to create and approve pull requests**. Without it GitHub refuses to open the pull request. `@v1` follows the newest 1.x release. To stay on one release, use its own tag, such as `@v1.0.0`.
 
 Your dependencies must already be installed before this step runs — the Action analyzes and fixes the checked-out project, it doesn't install anything for you.
 

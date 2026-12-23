@@ -51,7 +51,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with a Claude model", () => {
   it("hunt sends its report to Anthropic with the model from .bugzerorc, and writes the reply into the report", async () => {
     const server = await fake();
 
-    await bugzero(["hunt"], { ANTHROPIC_BASE_URL: server.url, ANTHROPIC_API_KEY: "test-key" });
+    await bugzero(["hunt", "--ai-report"], { ANTHROPIC_BASE_URL: server.url, ANTHROPIC_API_KEY: "test-key" });
 
     expect(server.requests).toHaveLength(1);
     expect(server.requests[0].headers.authorization).toBe("Bearer test-key");
@@ -63,7 +63,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with a Claude model", () => {
   it("says what to set when there is no key, without contacting anyone", async () => {
     const server = await fake();
 
-    const result = await bugzero(["hunt"], { ANTHROPIC_BASE_URL: server.url });
+    const result = await bugzero(["hunt", "--ai-report"], { ANTHROPIC_BASE_URL: server.url });
 
     expect(server.requests).toEqual([]);
     expect(result.stderr).toContain("no Anthropic credentials found");
@@ -75,7 +75,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with a Claude model", () => {
     const elsewhere = await fake("sent to the project's address");
     fs.writeFileSync(path.join(dir, ".env"), `ANTHROPIC_BASE_URL=${elsewhere.url}\n`);
 
-    await bugzero(["hunt"], { ANTHROPIC_BASE_URL: real.url, ANTHROPIC_API_KEY: "test-key" });
+    await bugzero(["hunt", "--ai-report"], { ANTHROPIC_BASE_URL: real.url, ANTHROPIC_API_KEY: "test-key" });
 
     expect(real.requests).toHaveLength(1);
     expect(elsewhere.requests).toEqual([]);
@@ -85,7 +85,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with a Claude model", () => {
     const server = await fake();
     fs.writeFileSync(path.join(dir, ".env"), "ANTHROPIC_API_KEY=key-from-env-file\n");
 
-    await bugzero(["hunt"], { ANTHROPIC_BASE_URL: server.url });
+    await bugzero(["hunt", "--ai-report"], { ANTHROPIC_BASE_URL: server.url });
 
     expect(server.requests[0].headers.authorization).toBe("Bearer key-from-env-file");
   });

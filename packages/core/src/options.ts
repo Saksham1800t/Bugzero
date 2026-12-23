@@ -29,6 +29,19 @@ export function resolveMaxAttempts(value: number | undefined): number {
 }
 
 /**
+ * Whether `hunt` asks an AI model to diagnose failures: the `--ai-report`/`--no-ai-report` flag if given, else
+ * `aiReport` from `.bugzerorc`, else no. It is off unless asked for, because asking sends the error output.
+ */
+export function resolveAiReport(flag: boolean | undefined, configured: unknown): boolean {
+  if (flag !== undefined) return flag;
+  if (configured === undefined) return false;
+  if (typeof configured !== "boolean") {
+    throw new Error(`aiReport in .bugzerorc must be true or false (received ${JSON.stringify(configured)}).`);
+  }
+  return configured;
+}
+
+/**
  * Whether `rescue` may re-run only the failing test files while it is still failing them. On unless turned off
  * with `--no-focus-tests` or `"focusTests": false` in `.bugzerorc`; the flag wins. Anything in `.bugzerorc` that
  * is not true or false is rejected, naming the file, rather than being ignored.

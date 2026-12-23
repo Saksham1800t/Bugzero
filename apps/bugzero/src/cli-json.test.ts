@@ -105,7 +105,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
     expect(json.steps.build.output).toContain("boom");
   });
 
-  it("hunt --no-ai-report still reports the failure, and the report says the AI was turned off", () => {
+  it("hunt --no-ai-report still reports the failure, and the report says no AI model was asked", () => {
     makeProject(`node -e "console.error('boom');process.exit(1)"`);
 
     const { stdout, status } = run("hunt", "--no-ai-report", "--json");
@@ -114,18 +114,33 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
     expect(status).toBe(1);
     expect(json).toMatchObject({ command: "hunt", success: false });
     const report = fs.readFileSync(path.join(tmpDir, "bugzero-report.md"), "utf8");
-    expect(report).toMatch(/AI report turned off/);
+    expect(report).toMatch(/no AI model was asked/);
     expect(report).toContain("boom");
     expect(report).not.toMatch(/AI call failed/);
   });
 
-  it("hunt without the flag still tries the AI report (which fails offline here, as before)", () => {
+  const huntReport = (...args: string[]) => {
     makeProject(`node -e "console.error('boom');process.exit(1)"`);
+    run("hunt", ...args, "--json");
+    return fs.readFileSync(path.join(tmpDir, "bugzero-report.md"), "utf8");
+  };
 
-    run("hunt", "--json");
+  it("hunt without a flag asks no AI model", () => {
+    const report = huntReport();
 
-    const report = fs.readFileSync(path.join(tmpDir, "bugzero-report.md"), "utf8");
-    expect(report).toMatch(/AI call failed/);
+    expect(report).toContain("bugzero hunt --ai-report");
+    expect(report).not.toMatch(/AI call failed/);
+  });
+
+  it("hunt --ai-report asks the model (which fails offline here)", () => {
+    expect(huntReport("--ai-report")).toMatch(/AI call failed/);
+  });
+
+  it('hunt asks the model when .bugzerorc has "aiReport": true, unless --no-ai-report is given', () => {
+    fs.writeFileSync(path.join(tmpDir, ".bugzerorc"), JSON.stringify({ aiReport: true }));
+
+    expect(huntReport()).toMatch(/AI call failed/);
+    expect(huntReport("--no-ai-report")).not.toMatch(/AI call failed/);
   });
 
   describe("rescue --approve", () => {
@@ -233,8 +248,10 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero CLI --json", () => {
     });
   });
 
-  it("lists --no-ai-report in the help for hunt", () => {
-    expect(run("hunt", "--help").stdout).toContain("--no-ai-report");
+  it("lists --ai-report and --no-ai-report in the help for hunt", () => {
+    const help = run("hunt", "--help").stdout;
+    expect(help).toMatch(/\s--ai-report\s/);
+    expect(help).toContain("--no-ai-report");
   });
 
   it("sends human-readable logs to stderr in --json mode", () => {

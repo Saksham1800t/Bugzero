@@ -51,7 +51,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with an Ollama model", () => {
   it("hunt sends its report to Ollama on this machine, as the model Ollama knows, and writes the reply into the report", async () => {
     const server = await fake();
 
-    await bugzero(["hunt"], { OLLAMA_HOST: server.url });
+    await bugzero(["hunt", "--ai-report"], { OLLAMA_HOST: server.url });
 
     expect(server.requests).toHaveLength(1);
     expect(server.requests[0].url).toBe("/v1/chat/completions");
@@ -63,7 +63,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with an Ollama model", () => {
   it("sends no key to it, even with other services' keys set", async () => {
     const server = await fake();
 
-    await bugzero(["hunt"], { OLLAMA_HOST: server.url, OPENROUTER_API_KEY: "must-not-be-sent", OPENAI_API_KEY: "must-not-be-sent" });
+    await bugzero(["hunt", "--ai-report"], { OLLAMA_HOST: server.url, OPENROUTER_API_KEY: "must-not-be-sent", OPENAI_API_KEY: "must-not-be-sent" });
 
     expect(server.requests).toHaveLength(1);
     expect(server.requests[0].headers.authorization).toBeUndefined();
@@ -75,7 +75,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with an Ollama model", () => {
     const address = gone.url;
     await gone.close();
 
-    const result = await bugzero(["hunt"], { OLLAMA_HOST: address });
+    const result = await bugzero(["hunt", "--ai-report"], { OLLAMA_HOST: address });
 
     expect(result.stderr).toContain(`Could not reach Ollama at ${address}`);
     expect(result.stderr).toContain("ollama serve");
@@ -86,7 +86,7 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero with an Ollama model", () => {
     const elsewhere = await fake("sent to the project's address");
     fs.writeFileSync(path.join(dir, ".env"), `OLLAMA_HOST=${elsewhere.url}\n`);
 
-    await bugzero(["hunt"], { OLLAMA_HOST: real.url });
+    await bugzero(["hunt", "--ai-report"], { OLLAMA_HOST: real.url });
 
     expect(real.requests).toHaveLength(1);
     expect(elsewhere.requests).toEqual([]);

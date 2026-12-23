@@ -154523,6 +154523,7 @@ var require_dist16 = __commonJS({
       orchestrate: () => orchestrate,
       orchestrateAndFix: () => orchestrateAndFix2,
       projectPackageManager: () => projectPackageManager,
+      resolveAiReport: () => resolveAiReport,
       resolveFocusTests: () => resolveFocusTests,
       resolveMaxAttempts: () => resolveMaxAttempts,
       resolveMaxTokens: () => resolveMaxTokens,
@@ -154702,6 +154703,14 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       }
       return attempts;
     }
+    function resolveAiReport(flag, configured) {
+      if (flag !== void 0) return flag;
+      if (configured === void 0) return false;
+      if (typeof configured !== "boolean") {
+        throw new Error(`aiReport in .bugzerorc must be true or false (received ${JSON.stringify(configured)}).`);
+      }
+      return configured;
+    }
     function resolveFocusTests(flag, configured) {
       if (flag !== void 0) return flag;
       if (configured === void 0) return true;
@@ -154855,8 +154864,10 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
       const cwd = options.cwd ?? process.cwd();
       const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
       const settingsDir = options.settingsDir ?? cwd;
-      const project = projectCommands(cwd, (0, import_config.getLocalConfig)(settingsDir).commands);
+      const config = (0, import_config.getLocalConfig)(settingsDir);
+      const project = projectCommands(cwd, config.commands);
       assertProject(cwd, project.commands);
+      const aiReport = !options.quiet && resolveAiReport(options.aiReport, config.aiReport);
       if (!options.quiet) announceCommands(project);
       const stepOptions = { timeoutMs, commands: project.commands };
       const [build, lint, test] = await Promise.all([
@@ -154871,7 +154882,7 @@ Re-run without \`--dry-run\` to let BugZero attempt a fix.
           build,
           lint,
           test,
-          aiReport: options.aiReport
+          aiReport
         });
       }
       return { build, lint, test };
@@ -155096,9 +155107,11 @@ ${logs}
 - **AI Brain (Model) used for Diagnosis:** ${modelLine}
 - **Token Usage for Diagnosis:** ${tokenLine}
 `;
-          if (data.aiReport === false) {
-            console.log("[BugZero] AI report turned off (--no-ai-report) \u2014 writing the report without contacting an AI model.");
-            content = reportWithoutAi("*None (AI report turned off)*", "*N/A*");
+          if (data.aiReport !== true) {
+            console.log(
+              '[BugZero] Writing the report without an AI model. For a diagnosis, use --ai-report or "aiReport": true in .bugzerorc.'
+            );
+            content = reportWithoutAi("*None (no AI model was asked; run `bugzero hunt --ai-report` for a diagnosis)*", "*N/A*");
           } else {
             console.log("[BugZero] Calling AI to diagnose errors and write report...");
             const prompt = buildHuntDiagnosisPrompt({ build, lint, test });

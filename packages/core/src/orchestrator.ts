@@ -24,6 +24,7 @@ import { buildDryRunFallbackReport, buildDryRunMetadata, buildDryRunPrompt } fro
 import { getLocalConfig } from "@bugzero/config";
 import {
   resolveCommands,
+  resolveAiReport,
   resolveFocusTests,
   resolveMaxAttempts,
   resolveMaxTokens,
@@ -153,7 +154,7 @@ export interface OrchestrateOptions {
   dryRun?: boolean;
   /** Stop any build/lint/test command that runs longer than this many seconds (default: no limit) */
   timeoutSeconds?: number;
-  /** `hunt` only: set to false to write the report without contacting an AI model (default: true) */
+  /** `hunt` only: true to have an AI model diagnose failures in the report (default: `.bugzerorc`, else false) */
   aiReport?: boolean;
   /**
    * `hunt` only: run the checks and give back their results, and nothing else: no report is written, no AI model is
@@ -174,8 +175,11 @@ export async function orchestrate(options: OrchestrateOptions = {}) {
   const cwd = options.cwd ?? process.cwd();
   const timeoutMs = resolveTimeoutMs(options.timeoutSeconds);
   const settingsDir = options.settingsDir ?? cwd;
-  const project = projectCommands(cwd, getLocalConfig(settingsDir).commands);
+  const config = getLocalConfig(settingsDir);
+  const project = projectCommands(cwd, config.commands);
   assertProject(cwd, project.commands);
+  // Settled before anything runs, so a bad value in .bugzerorc is reported straight away. A quiet run writes no report.
+  const aiReport = !options.quiet && resolveAiReport(options.aiReport, config.aiReport);
   if (!options.quiet) announceCommands(project);
   const stepOptions = { timeoutMs, commands: project.commands };
   const [build, lint, test] = await Promise.all([
@@ -191,7 +195,7 @@ export async function orchestrate(options: OrchestrateOptions = {}) {
       build,
       lint,
       test,
-      aiReport: options.aiReport,
+      aiReport,
     });
   }
 
@@ -400,7 +404,7 @@ async function writeReport(
     dryRun?: boolean;
     /** True when everything already passed, so there was nothing to repair and no AI call is needed. */
     alreadyPassing?: boolean;
-    /** `hunt` only: false means do not contact an AI model for the report. */
+    /** `hunt` only: true means have an AI model diagnose the failures. */
     aiReport?: boolean;
     build?: any;
     lint?: any;
@@ -479,9 +483,11 @@ ${logs}
 - **Token Usage for Diagnosis:** ${tokenLine}
 `;
 
-      if (data.aiReport === false) {
-        console.log("[BugZero] AI report turned off (--no-ai-report) — writing the report without contacting an AI model.");
-        content = reportWithoutAi("*None (AI report turned off)*", "*N/A*");
+      if (data.aiReport !== true) {
+        console.log(
+          '[BugZero] Writing the report without an AI model. For a diagnosis, use --ai-report or "aiReport": true in .bugzerorc.'
+        );
+        content = reportWithoutAi("*None (no AI model was asked; run `bugzero hunt --ai-report` for a diagnosis)*", "*N/A*");
       } else {
         console.log("[BugZero] Calling AI to diagnose errors and write report...");
         const prompt = buildHuntDiagnosisPrompt({ build, lint, test });
