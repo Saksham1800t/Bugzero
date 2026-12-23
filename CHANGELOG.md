@@ -10,6 +10,8 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-23
+
 The first stable release. What stays the same from here on is in [docs/STABILITY.md](docs/STABILITY.md).
 
 ### Changed
