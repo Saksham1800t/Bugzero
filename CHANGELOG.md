@@ -10,6 +10,8 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-24
+
 ### Fixed
 
 - **Build output in nested folders is no longer sent to the model.** Only a `build` or `dist` folder at the top of the
