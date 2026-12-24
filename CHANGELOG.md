@@ -10,6 +10,13 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+### Fixed
+
+- **Build output in nested folders is no longer sent to the model.** Only a `build` or `dist` folder at the top of the
+  project was left out, so when an error named a code file in, say, `packages/a/dist/`, its contents went into the
+  `rescue` prompt. Now any `build`, `dist` or `.git` folder is left out, however deep, as `--tools` already did. If one
+  of your source folders has such a name (for example `src/build/`), add it to `allow` in `.bugzerorc`.
+
 ## [1.0.0] - 2026-12-23
 
 The first stable release. What stays the same from here on is in [docs/STABILITY.md](docs/STABILITY.md).

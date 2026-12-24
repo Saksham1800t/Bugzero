@@ -26321,6 +26321,7 @@ var require_dist = __commonJS({
       ".netrc",
       ".pypirc"
     ];
+    var OUTPUT_PATTERNS = ["build/", "dist/", ".git/"];
     var DEFAULT_UNREADABLE_PATTERNS = [
       ...DEFAULT_SECRET_PATTERNS,
       ".git/",
@@ -26398,6 +26399,7 @@ var require_dist = __commonJS({
       const defaults = compileAll(DEFAULT_PROTECTED_PATTERNS);
       const secrets = compileAll(DEFAULT_SECRET_PATTERNS);
       const unreadable = compileAll(DEFAULT_UNREADABLE_PATTERNS);
+      const output = compileAll(OUTPUT_PATTERNS);
       const settingsFiles = compileAll(SETTINGS_PATTERNS);
       const extra = compileAll(settings.protect);
       const allowed = compileAll(settings.allow);
@@ -26410,6 +26412,7 @@ var require_dist = __commonJS({
       return {
         editBlockedBy: (relPath) => firstMatch(settingsFiles, normalizePath(relPath))?.pattern ?? blockedOrProtected(defaults, relPath),
         secretBlockedBy: (relPath) => blockedUnlessAllowed(secrets, relPath),
+        outputBlockedBy: (relPath) => blockedUnlessAllowed(output, relPath),
         readBlockedBy: (relPath) => blockedOrProtected(unreadable, relPath),
         restoreBlockedBy: (relPath) => blockedOrProtected(defaults, relPath)
       };
@@ -152307,7 +152310,8 @@ ${tail}`;
         if (relPath.includes("node_modules") || relPath.startsWith("build") || relPath.startsWith("dist") || relPath.startsWith(".git")) {
           return;
         }
-        if ((0, import_shared2.projectRelativePaths)(cwd, filePath).some((rel) => rules.secretBlockedBy(rel) !== void 0)) return;
+        const blocked = (rel) => rules.secretBlockedBy(rel) !== void 0 || rules.outputBlockedBy(rel) !== void 0;
+        if ((0, import_shared2.projectRelativePaths)(cwd, filePath).some(blocked)) return;
         if (processedFiles.has(filePath)) return;
         if (context2.length >= MAX_CONTEXT_CHARS && !probe.found) return;
         const ordinary = CONTEXT_EXTENSIONS.test(filePath);

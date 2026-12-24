@@ -17,6 +17,12 @@ export const DEFAULT_SECRET_PATTERNS: readonly string[] = [
 ];
 
 /**
+ * Folders whose files are never put in a prompt because an error names them, wherever in the project they are:
+ * build output and git internals.
+ */
+const OUTPUT_PATTERNS: readonly string[] = ["build/", "dist/", ".git/"];
+
+/**
  * Files the AI model may not ask to read or search: secrets, git internals, installed dependencies, build
  * output, and BugZero's own backups.
  */
@@ -77,6 +83,11 @@ export interface ProtectedPathRules {
   editBlockedBy(relPath: string): string | undefined;
   /** The pattern that keeps `relPath` away from the AI model, or undefined if it may be shown. */
   secretBlockedBy(relPath: string): string | undefined;
+  /**
+   * The pattern that keeps `relPath` out of a prompt as build output or a git internal, or undefined if it is
+   * neither. The project's `allow` lifts it, for a source folder that happens to be called `build`.
+   */
+  outputBlockedBy(relPath: string): string | undefined;
   /**
    * The pattern that stops the AI model reading or searching `relPath` when it asks to, or undefined if it may.
    * The project's `protect` patterns count here too.
@@ -154,6 +165,7 @@ export function createProtectedPathRules(settings: ProtectionSettings = {}): Pro
   const defaults = compileAll(DEFAULT_PROTECTED_PATTERNS);
   const secrets = compileAll(DEFAULT_SECRET_PATTERNS);
   const unreadable = compileAll(DEFAULT_UNREADABLE_PATTERNS);
+  const output = compileAll(OUTPUT_PATTERNS);
   const settingsFiles = compileAll(SETTINGS_PATTERNS);
   const extra = compileAll(settings.protect);
   const allowed = compileAll(settings.allow);
@@ -173,6 +185,7 @@ export function createProtectedPathRules(settings: ProtectionSettings = {}): Pro
     editBlockedBy: (relPath) =>
       firstMatch(settingsFiles, normalizePath(relPath))?.pattern ?? blockedOrProtected(defaults, relPath),
     secretBlockedBy: (relPath) => blockedUnlessAllowed(secrets, relPath),
+    outputBlockedBy: (relPath) => blockedUnlessAllowed(output, relPath),
     readBlockedBy: (relPath) => blockedOrProtected(unreadable, relPath),
     restoreBlockedBy: (relPath) => blockedOrProtected(defaults, relPath),
   };

@@ -120,7 +120,7 @@ function getContextFiles(logs: string, cwd: string, rules: ProtectedPathRules, p
   // Helper to read file and add to context
   const addFileToContext = (filePath: string) => {
     const relPath = path.relative(cwd, filePath);
-    // Exclude node_modules, build, dist directories
+    // Exclude node_modules, and build, dist and .git at the top of the project, whatever `allow` says
     if (
       relPath.includes("node_modules") ||
       relPath.startsWith("build") ||
@@ -129,9 +129,11 @@ function getContextFiles(logs: string, cwd: string, rules: ProtectedPathRules, p
     ) {
       return;
     }
-    // Secret files (.env, key files) are never sent, even when an error log names them. Check where the
-    // file really is too, so a link cannot smuggle one in.
-    if (projectRelativePaths(cwd, filePath).some((rel) => rules.secretBlockedBy(rel) !== undefined)) return;
+    // Secret files (.env, key files), and build output or git internals in folders further down, are never
+    // sent, even when an error log names them. Check where the file really is too, so a link cannot smuggle
+    // one in.
+    const blocked = (rel: string) => rules.secretBlockedBy(rel) !== undefined || rules.outputBlockedBy(rel) !== undefined;
+    if (projectRelativePaths(cwd, filePath).some(blocked)) return;
     if (processedFiles.has(filePath)) return;
     if (context.length >= MAX_CONTEXT_CHARS && !probe.found) return;
     // Files of the kinds listed in CONTEXT_EXTENSIONS have always been shown. Any other file an error names is

@@ -3,7 +3,7 @@ import os from "os";
 import path from "path";
 import { createProtectedPathRules } from "@bugzero/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { buildAnalysisPrompt, truncateLogs } from "./analyze-build";
+import { buildAnalysisPrompt, listContextFiles, truncateLogs } from "./analyze-build";
 import { FILE_REQUEST_EXAMPLE, SEARCH_REQUEST_EXAMPLE } from "./tool-instructions";
 
 describe("truncateLogs", () => {
@@ -254,6 +254,56 @@ describe("buildAnalysisPrompt", () => {
 
       expect(prompt).not.toContain("OUTSIDE_PY_CONTENT");
     });
+  });
+
+  describe("build output and git internals below the top folder", () => {
+    const write = (file: string, content: string) => {
+      const full = path.join(tmpDir, file);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, content);
+    };
+
+    it.each([
+      "packages/a/dist/index.js",
+      "packages/a/build/main.ts",
+      "packages/a/build/assets/site.css",
+      "src/Dist/page.html",
+      "vendor/lib/.git/info.json",
+    ])("does not show %s when an error names it", (file) => {
+      write(file, "OUTPUT_CONTENT");
+
+      expect(buildAnalysisPrompt(`Error in ${file}:1:1`, tmpDir)).not.toContain("OUTPUT_CONTENT");
+      expect(listContextFiles(`Error in ${file}:1:1`, tmpDir)).toEqual([]);
+    });
+
+    it("does not show the files of a nested output folder that an error names", () => {
+      write("packages/a/dist/index.js", "OUTPUT_CONTENT");
+
+      expect(buildAnalysisPrompt("Cannot load './packages/a/dist'", tmpDir)).not.toContain("OUTPUT_CONTENT");
+    });
+
+    it("does not reach nested output through a link", () => {
+      write("packages/a/dist/index.js", "OUTPUT_CONTENT");
+      fs.symlinkSync(path.join(tmpDir, "packages", "a", "dist"), path.join(tmpDir, "shortcut"), "junction");
+
+      expect(buildAnalysisPrompt("Error in shortcut/index.js:1:1", tmpDir)).not.toContain("OUTPUT_CONTENT");
+    });
+
+    it("shows a source folder named build once the project allows it", () => {
+      write("src/build/plan.ts", "SOURCE_CONTENT");
+      const rules = createProtectedPathRules({ allow: ["src/build/"] });
+
+      expect(buildAnalysisPrompt("Error in src/build/plan.ts:1:1", tmpDir, { rules })).toContain("SOURCE_CONTENT");
+    });
+
+    it.each(["src/build.ts", "src/distance.ts", "src/rebuild/plan.ts", "packages/a/dist-types/plan.ts"])(
+      "still shows %s, which only looks similar",
+      (file) => {
+        write(file, "SOURCE_CONTENT");
+
+        expect(buildAnalysisPrompt(`Error in ${file}:1:1`, tmpDir)).toContain("SOURCE_CONTENT");
+      }
+    );
   });
 
   describe("tools for looking further", () => {
