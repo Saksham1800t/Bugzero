@@ -60,13 +60,15 @@ describe.skipIf(!fs.existsSync(CLI))("bugzero rescue with a triage model", () =>
 
     expect(server.requests[0].body.model).toBe("small-model");
     expect(promptOf(server.requests[0])).toContain("- src/b.ts");
+    // The build script at the top of the project: its name starts like a build folder, and it is offered too.
+    expect(promptOf(server.requests[0])).toContain("- build.js");
     expect(promptOf(server.requests[0])).not.toContain("CONTENT_OF");
     expect(server.requests[1].body.model).toBe("big-model");
     expect(promptOf(server.requests[1])).toContain("CONTENT_OF_A");
     expect(promptOf(server.requests[1])).not.toContain("CONTENT_OF_B");
     expect(promptOf(server.requests[1])).not.toContain("CONTENT_OF_C");
     expect(result.stdout).toContain("Triage on: ollama/small-model");
-    expect(result.stdout).toContain("Showing 1 of 3 files: src/a.ts");
+    expect(result.stdout).toContain("Showing 1 of 4 files: src/a.ts");
   });
 
   it("is turned on by triageModel in .bugzerorc", async () => {

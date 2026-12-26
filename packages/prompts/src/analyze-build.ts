@@ -120,13 +120,11 @@ function getContextFiles(logs: string, cwd: string, rules: ProtectedPathRules, p
   // Helper to read file and add to context
   const addFileToContext = (filePath: string) => {
     const relPath = path.relative(cwd, filePath);
-    // Exclude node_modules, and build, dist and .git at the top of the project, whatever `allow` says
-    if (
-      relPath.includes("node_modules") ||
-      relPath.startsWith("build") ||
-      relPath.startsWith("dist") ||
-      relPath.startsWith(".git")
-    ) {
+    // Exclude node_modules, the build and dist folders at the top of the project, and anything there whose name
+    // starts with .git (.git, .github, .gitignore), whatever `allow` says. The folder names are matched whole, so
+    // that source such as build.ts or builder/ is shown.
+    const top = relPath.split(path.sep)[0];
+    if (relPath.includes("node_modules") || top === "build" || top === "dist" || relPath.startsWith(".git")) {
       return;
     }
     // Secret files (.env, key files), and build output or git internals in folders further down, are never

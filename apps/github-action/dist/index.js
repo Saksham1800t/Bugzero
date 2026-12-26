@@ -152307,7 +152307,8 @@ ${tail}`;
       const processedFiles = /* @__PURE__ */ new Set();
       const addFileToContext = (filePath) => {
         const relPath = import_path3.default.relative(cwd, filePath);
-        if (relPath.includes("node_modules") || relPath.startsWith("build") || relPath.startsWith("dist") || relPath.startsWith(".git")) {
+        const top = relPath.split(import_path3.default.sep)[0];
+        if (relPath.includes("node_modules") || top === "build" || top === "dist" || relPath.startsWith(".git")) {
           return;
         }
         const blocked = (rel) => rules.secretBlockedBy(rel) !== void 0 || rules.outputBlockedBy(rel) !== void 0;

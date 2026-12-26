@@ -10,6 +10,14 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+### Fixed
+
+- **`rescue` can see files whose names only start like `build` or `dist`.** At the top of a project, anything
+  beginning with those letters was held back from the model, so an error in a build script such as `build.js`, in
+  `distance.ts` or in `builder/` was sent without the file it was about. Only folders named exactly `build` or `dist`
+  are held back now, as documented. This means some files are sent that were not before, including a top-level folder
+  such as `dist-esm/`.
+
 ### Added
 
 - **Live model comparison** (development only, not in the npm package). `pnpm bench:live --model <name>` repairs the

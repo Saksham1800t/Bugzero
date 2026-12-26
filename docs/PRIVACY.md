@@ -108,7 +108,8 @@ it only from these requests. The GitHub Action follows the same `.bugzerorc` set
 - **Secret files**: `.env`, `.env.*`, `*.pem`, `*.key`, `.npmrc`, `.netrc` and `.pypirc`, wherever they are in
   the project. You can lift this for a file such as `.env.example` with `allow` in `.bugzerorc`.
 - Anything in a `node_modules`, `build`, `dist` or `.git` folder, however deep. If a source folder of yours is
-  called `build` or `dist` and is not at the top of the project, `allow` it (for example `src/build/`).
+  called `build` or `dist` and is not at the top of the project, `allow` it (for example `src/build/`). Only those
+  exact names count: `builder/`, `dist-esm/` or `build.ts` are ordinary and can be sent.
 - Your **API key**, except as the login header on the request to OpenRouter, Anthropic, OpenAI or Google itself. (Ollama needs no key, and none is sent to it.)
 - Anything at all when the project already passes.
 

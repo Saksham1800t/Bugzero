@@ -306,6 +306,40 @@ describe("buildAnalysisPrompt", () => {
     );
   });
 
+  describe("names at the top of the project that only start like build or dist", () => {
+    const write = (file: string, content: string) => {
+      const full = path.join(tmpDir, file);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, content);
+    };
+
+    it.each(["build.ts", "distance.ts", "build.config.js", "builder/plan.ts", "distribution/plan.ts", "dist-types/plan.ts"])(
+      "shows %s",
+      (file) => {
+        write(file, "SOURCE_CONTENT");
+
+        expect(buildAnalysisPrompt(`Error in ${file}:1:1`, tmpDir)).toContain("SOURCE_CONTENT");
+        expect(listContextFiles(`Error in ${file}:1:1`, tmpDir)).toEqual([file]);
+      }
+    );
+
+    it.each(["dist/index.js", "build/main.ts", ".github/scripts/release.js", ".gitconfig.d/settings.json"])(
+      "still does not show %s",
+      (file) => {
+        write(file, "HELD_BACK_CONTENT");
+
+        expect(buildAnalysisPrompt(`Error in ${file}:1:1`, tmpDir)).not.toContain("HELD_BACK_CONTENT");
+      }
+    );
+
+    it("still does not show a top-level dist folder that the project allows, as before", () => {
+      write("dist/index.js", "HELD_BACK_CONTENT");
+      const rules = createProtectedPathRules({ allow: ["dist/"] });
+
+      expect(buildAnalysisPrompt("Error in dist/index.js:1:1", tmpDir, { rules })).not.toContain("HELD_BACK_CONTENT");
+    });
+  });
+
   describe("tools for looking further", () => {
     it.each([undefined, 0])("are not offered when the number of requests is %s", (toolRequests) => {
       const prompt = buildAnalysisPrompt("error TS2304", tmpDir, { toolRequests });
