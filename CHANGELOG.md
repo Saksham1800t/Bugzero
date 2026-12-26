@@ -10,6 +10,13 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+### Added
+
+- **Live model comparison** (development only, not in the npm package). `pnpm bench:live --model <name>` repairs the
+  benchmark fixtures with real models and writes a table of fix rates. A repair that passes only after changing another
+  file, such as a test, is counted apart from a fix. It calls real models, so it needs your own keys. See
+  `bench/README.md`.
+
 ## [1.0.1] - 2026-12-24
 
 ### Fixed

@@ -62,7 +62,7 @@ interface StepLike {
 const ORDER: FixtureStep[] = ["build", "lint", "test"];
 
 /** The first step, in the order build, lint, test, that really ran and failed. */
-function firstFailure(steps: Record<FixtureStep, StepLike>): { step: FixtureStep; output: string } | undefined {
+export function firstFailure(steps: Record<FixtureStep, StepLike>): { step: FixtureStep; output: string } | undefined {
   for (const step of ORDER) {
     const result = steps[step];
     if (result.success === false && !result.skipped && !result.disabled && !result.noCommand) {
@@ -73,7 +73,7 @@ function firstFailure(steps: Record<FixtureStep, StepLike>): { step: FixtureStep
 }
 
 /** Runs `work` with BugZero's own console output switched off, and puts the console back. */
-async function silenced<T>(work: () => Promise<T>): Promise<T> {
+export async function silenced<T>(work: () => Promise<T>): Promise<T> {
   const saved = { log: console.log, info: console.info, warn: console.warn, error: console.error };
   const none = () => {};
   Object.assign(console, { log: none, info: none, warn: none, error: none });

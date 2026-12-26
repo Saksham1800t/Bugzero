@@ -33,6 +33,39 @@ where Python, Go, Rust and Java are installed, so there a skip is a failure.
 | rust-mismatched-types | Rust | build |
 | java-cannot-find-symbol | Java | build |
 
+## Comparing real models
+
+```
+pnpm build
+pnpm bench:live --model claude-haiku-5-5 --model gpt-4o-mini
+pnpm bench:live --model ollama/qwen2.5-coder:7b --only py-name-error --runs 3
+pnpm bench:live --model deepseek/deepseek-chat --json live.json --markdown live.md
+```
+
+**This calls real models.** Each repair is up to `--max-attempts` paid requests (3, as for `rescue`), plus one for the
+report BugZero writes. The code a model writes is then built and tested on your machine, with your environment, as
+`rescue` does on your own projects. There is no default model: name each one with `--model`. A model on your own
+Ollama costs nothing and needs no key; for the others, set the service's key in your environment (a `.env` file is
+not read), and the run stops before it starts if one is missing.
+
+| Option | Meaning |
+|---|---|
+| `--model <name>` | A model to compare, named as for BugZero. Repeat it, or separate names with commas |
+| `--only <ids>` | Only these fixtures |
+| `--runs <n>` | Repeat each fixture, since a model does not answer the same way twice. Default 1 |
+| `--max-attempts <n>` | Fix attempts per repair. Default 3 |
+| `--max-tokens <n>` | A token budget for each repair, as for `rescue` |
+| `--timeout <seconds>` | For each build, lint or test command. Default 120 |
+| `--json <file>`, `--markdown <file>` | Write the results, after every repair, so stopping part way keeps what you paid for |
+
+The Markdown has a table per model and per fixture, with the BugZero version, date and settings, ready to paste into
+the README.
+
+A repair counts as **fixed** when build, lint and test pass and only the files in the fixture's `fixes` were changed.
+One that passes after changing another file, such as a test or `package.json`, is counted apart: read what it did
+before calling it a fix. A request that failed is an **error**, not a model failing. The fixtures are small projects
+with one or two mistakes each, so they separate models that cannot do the job from ones that can, and no more.
+
 ## A fixture
 
 ```

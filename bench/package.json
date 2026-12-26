@@ -4,8 +4,9 @@
   "private": true,
   "description": "Broken sample projects with recorded model replies, to check BugZero's repair loop offline",
   "scripts": {
-    "build": "tsup run.ts --format cjs --out-dir dist",
-    "bench": "node dist/run.js"
+    "build": "tsup run.ts live.ts --format cjs --out-dir dist",
+    "bench": "node dist/run.js",
+    "bench:live": "node dist/live.js"
   },
   "dependencies": {
     "@bugzero/ai-provider": "workspace:*",
