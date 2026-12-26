@@ -10,6 +10,8 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-26
+
 ### Fixed
 
 - **`rescue` can see files whose names only start like `build` or `dist`.** At the top of a project, anything
