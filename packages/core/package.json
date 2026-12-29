@@ -12,7 +12,6 @@
     "@bugzero/analyzers": "workspace:*",
     "@bugzero/config": "workspace:*",
     "@bugzero/prompts": "workspace:*",
-    "@bugzero/shared": "workspace:*",
-    "execa": "^7.2.0"
+    "@bugzero/shared": "workspace:*"
   }
-}
+}

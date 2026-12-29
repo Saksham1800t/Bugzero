@@ -15,6 +15,9 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 - The GitHub Actions used to build and publish BugZero, and in the README examples, moved to their current major
   versions, which run on Node.js 24: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7` and
   `pnpm/action-setup@v6`.
+- BugZero runs your build, lint and test commands with `execa` 10 (was 7). It needs Node.js 22, which BugZero's own
+  requirement of 22.12 already covers. Node.js 20, which reached its end of life in April 2026, is no longer tested;
+  if you still run BugZero on it, stay on 1.0.2.
 
 ## [1.0.2] - 2026-12-26
 

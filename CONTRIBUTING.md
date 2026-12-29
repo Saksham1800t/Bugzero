@@ -25,7 +25,7 @@ The layout is in the README under *Development Setup*. `apps/bugzero` is the pac
 `apps/github-action/dist/index.js` is committed, because GitHub runs it directly: `pnpm build` rebuilds it, and if it
 changes, commit the new file with your change.
 
-CI runs the tests on Linux, Windows and macOS with Node 20, 22 and 24, plus the lint, the replay benchmark and coverage. A change
+CI runs the tests on Linux, Windows and macOS with Node 22 and 24 (and 22.12.0 on Linux), plus the lint, the replay benchmark and coverage. A change
 that works only on your system will show up there, so mind paths, line endings and the shell.
 
 ## What a good change looks like
