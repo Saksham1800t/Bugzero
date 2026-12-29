@@ -24,11 +24,11 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_branch }}
 
-      - uses: pnpm/action-setup@v4 # or npm/yarn — whatever installs your project's deps
+      - uses: pnpm/action-setup@v6 # or npm/yarn — whatever installs your project's deps
       - run: pnpm install
 
       - uses: Saksham1800t/Bugzero@v1

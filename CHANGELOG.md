@@ -10,6 +10,12 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+### Changed
+
+- The GitHub Actions used to build and publish BugZero, and in the README examples, moved to their current major
+  versions, which run on Node.js 24: `actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7` and
+  `pnpm/action-setup@v6`.
+
 ## [1.0.2] - 2026-12-26
 
 ### Fixed
