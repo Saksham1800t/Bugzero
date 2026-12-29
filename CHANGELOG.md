@@ -10,6 +10,8 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-29
+
 ### Changed
 
 - The GitHub Actions used to build and publish BugZero, and in the README examples, moved to their current major
