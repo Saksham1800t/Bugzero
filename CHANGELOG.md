@@ -10,6 +10,8 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+## [1.0.5] - 2027-01-02
+
 ### Changed
 
 - BugZero has a logo, a pixel beetle with a check mark. It replaces the bug emoji in both READMEs and on the
