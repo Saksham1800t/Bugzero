@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🐛 BugZero
+<img src="https://raw.githubusercontent.com/Saksham1800t/Bugzero/main/apps/bugzero/logo.svg" alt="BugZero logo: a pixel beetle with a check mark" width="96" height="96" />
+
+# BugZero
 
 ### Your build breaks. BugZero fixes it. Automatically.
 

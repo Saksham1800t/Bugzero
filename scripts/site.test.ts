@@ -121,6 +121,12 @@ describe("the website as a whole", () => {
     expect(read("site/index.html")).toMatch(/<meta name="google-site-verification" content="[\w-]+">/);
   });
 
+  it("uses the package's logo, in the header and on the browser tab", () => {
+    expect(read("site/images/logo.svg")).toBe(read("apps/bugzero/logo.svg"));
+    expect(read("site/images/favicon.svg")).toBe(read("apps/bugzero/logo.svg"));
+    for (const { file } of PAGES) expect(read(`site/${file}`)).toContain('src="/images/logo.svg"');
+  });
+
   it("shows the same demo as the package", () => {
     expect(read("site/demo.svg")).toBe(read("apps/bugzero/demo.svg"));
   });

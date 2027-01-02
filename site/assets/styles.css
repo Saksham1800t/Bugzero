@@ -31,7 +31,7 @@ main { overflow-x: clip; } /* slide-ins start off to the side and must not widen
 header.site { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid transparent; transition: background-color .25s, border-color .25s, box-shadow .25s; }
 header.site.scrolled { background: rgba(10, 14, 20, .86); backdrop-filter: blur(10px); border-color: var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 header.site .wrap { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 14px; padding-bottom: 14px; }
-.logo { font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+.logo { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
 nav a { margin-left: 18px; text-decoration: none; color: var(--muted); }
 nav a:hover, nav a[aria-current="page"] { color: var(--text); }
 nav a:first-child { margin-left: 0; }
