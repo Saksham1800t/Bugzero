@@ -117,6 +117,10 @@ describe("the website as a whole", () => {
     expect(script).toMatch(/prefers-reduced-motion: reduce/);
   });
 
+  it("keeps the tag that proves to Google Search Console who owns it", () => {
+    expect(read("site/index.html")).toMatch(/<meta name="google-site-verification" content="[\w-]+">/);
+  });
+
   it("shows the same demo as the package", () => {
     expect(read("site/demo.svg")).toBe(read("apps/bugzero/demo.svg"));
   });
