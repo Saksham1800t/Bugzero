@@ -10,6 +10,8 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+## [1.0.4] - 2027-01-02
+
 ### Added
 
 - A website for BugZero, in `site/` (not part of the npm package): a home page, a guide to fixing build errors
