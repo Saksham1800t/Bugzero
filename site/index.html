@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BugZero: AI CLI that fixes build, lint and test errors</title>
+<meta name="description" content="BugZero is a free, open-source CLI and GitHub Action that uses an AI model to fix failing builds, lint and tests, then runs them again to check the fix.">
+<link rel="canonical" href="https://bugzero-cli.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BugZero">
+<meta property="og:title" content="BugZero: AI CLI that fixes build, lint and test errors">
+<meta property="og:description" content="Run it on a failing project. It applies a fix from the model you choose and runs the checks again.">
+<meta property="og:url" content="https://bugzero-cli.vercel.app/">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐛</text></svg>">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "BugZero",
+  "url": "https://bugzero-cli.vercel.app/",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "description": "An AI CLI and GitHub Action that fixes failing builds, lint and tests, then runs them again to check the fix.",
+  "softwareRequirements": "Node.js 22.12 or later",
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "downloadUrl": "https://www.npmjs.com/package/bugzero",
+  "codeRepository": "https://github.com/Saksham1800t/Bugzero",
+  "sameAs": ["https://www.npmjs.com/package/bugzero", "https://github.com/Saksham1800t/Bugzero"]
+}
+</script>
+<style>
+  :root { --bg: #0d1117; --panel: #161b22; --line: #30363d; --text: #e6edf3; --muted: #9da7b3; --accent: #3fb950; --link: #58a6ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+  header { border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; justify-content: space-between; align-items: center; padding-top: 14px; padding-bottom: 14px; gap: 12px; flex-wrap: wrap; }
+  header strong { font-size: 18px; }
+  nav a { margin-left: 18px; text-decoration: none; }
+  h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.2; margin: 48px 0 16px; }
+  h2 { font-size: 24px; margin: 56px 0 14px; }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, li { color: var(--muted); }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace; font-size: 14px; }
+  code { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--text); white-space: nowrap; }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; border: 0; padding: 0; white-space: pre; }
+  .button { display: inline-block; border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; margin: 0 10px 10px 0; text-decoration: none; color: var(--text); background: var(--panel); }
+  .button.primary { background: var(--accent); border-color: var(--accent); color: #04130a; font-weight: 600; }
+  img.demo { width: 100%; height: auto; margin-top: 24px; border-radius: 10px; }
+  .caption { font-size: 13px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; color: var(--muted); }
+  th { color: var(--text); background: var(--panel); }
+  td:first-child { white-space: nowrap; }
+  footer { border-top: 1px solid var(--line); margin-top: 64px; padding: 20px 0 40px; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <strong>🐛 BugZero</strong>
+    <nav aria-label="Links">
+      <a href="#commands">Commands</a>
+      <a href="https://www.npmjs.com/package/bugzero">npm</a>
+      <a href="https://github.com/Saksham1800t/Bugzero">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Your build breaks. BugZero fixes it.</h1>
+  <p>BugZero is a free, open-source AI CLI and GitHub Action for failing builds, lint and tests. It runs your checks, sends the error and the files involved to the model you choose, applies the fix, and runs the checks again until they pass or it runs out of attempts.</p>
+
+  <pre><code>npm install -g bugzero
+cd your-project
+bugzero rescue</code></pre>
+  <p class="caption"><code>rescue</code> needs an API key for your model's service, or a model running locally through Ollama. Node.js 22.12 or later.</p>
+
+  <p>
+    <a class="button primary" href="https://www.npmjs.com/package/bugzero">Get it on npm</a>
+    <a class="button" href="https://github.com/Saksham1800t/Bugzero">Source on GitHub</a>
+  </p>
+
+  <img class="demo" src="demo.svg" alt="Animated terminal demo of bugzero rescue detecting and fixing a TypeScript build error" width="700" height="539">
+  <p class="caption">An illustration using the tool's real log format, not a recording.</p>
+
+  <h2>How it works</h2>
+  <ol>
+    <li><strong>Run.</strong> It runs your build, lint and test scripts and collects the errors.</li>
+    <li><strong>Ask.</strong> The error output, the files the errors name and their folder listings go to your model.</li>
+    <li><strong>Patch.</strong> The fix can change several files at once. It is applied as one unit, with a backup of each file.</li>
+    <li><strong>Check.</strong> The checks run again. If they still fail, it tries again, and stops early when it makes no progress.</li>
+  </ol>
+
+  <h2 id="commands">Commands</h2>
+  <div class="scroll">
+    <table>
+      <tr><th>Command</th><th>What it does</th></tr>
+      <tr><td><code>bugzero rescue</code></td><td>Fixes a failing build, lint or test. Add <code>--approve</code> to review each change before it is written.</td></tr>
+      <tr><td><code>bugzero hunt</code></td><td>Runs the checks and writes a report. Changes no source file and contacts no AI model unless you ask.</td></tr>
+      <tr><td><code>bugzero watch</code></td><td>Runs the checks again each time you save a file.</td></tr>
+      <tr><td><code>bugzero hook install</code></td><td>Adds a git pre-push hook that stops a push when a check fails.</td></tr>
+      <tr><td><code>bugzero undo</code></td><td>Puts back the files BugZero changed.</td></tr>
+      <tr><td><code>bugzero init</code></td><td>Shows what it found in your project and helps you pick a model.</td></tr>
+      <tr><td><code>bugzero vibe</code></td><td>Switches the AI model.</td></tr>
+    </table>
+  </div>
+
+  <h2>Languages and models</h2>
+  <p><strong>Languages:</strong> JavaScript and TypeScript, Python, Go, Rust and Java. Any other project works if you set its build, lint and test commands.</p>
+  <p><strong>Models:</strong> OpenRouter, Anthropic (Claude), OpenAI (GPT), Google (Gemini), or a local model through Ollama, which keeps your code on your machine.</p>
+
+  <h2>Built to be careful</h2>
+  <ul>
+    <li>Every file it changes is backed up first, and <code>bugzero undo</code> restores it.</li>
+    <li>It reads and edits only files inside your project.</li>
+    <li>By default it never sends or edits secret files such as <code>.env</code> and private keys.</li>
+    <li><code>bugzero rescue --print-prompt</code> shows what would be sent to the model, and sends nothing.</li>
+  </ul>
+  <p>Passing checks do not prove a fix is right, so read the change before you keep it.</p>
+
+  <h2>Use it as a GitHub Action</h2>
+  <p>When your CI workflow fails, BugZero can open the fix as a pull request.</p>
+  <pre><code>name: BugZero Auto-Fix
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+jobs:
+  fix:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_branch }}
+
+      - uses: pnpm/action-setup@v6 # or npm/yarn, whatever installs your project's dependencies
+      - run: pnpm install
+
+      - uses: Saksham1800t/Bugzero@v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          base-branch: ${{ github.event.workflow_run.head_branch }}
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}</code></pre>
+  <p>Once, in your repository's <strong>Settings → Actions → General</strong>, allow GitHub Actions to create and approve pull requests.</p>
+
+  <h2>Questions</h2>
+  <h3>Is it free?</h3>
+  <p>BugZero is free and MIT licensed. If you use a paid model, its provider charges you for the requests.</p>
+  <h3>Do I need an API key?</h3>
+  <p>For <code>bugzero rescue</code>, yes, unless you use a local Ollama model. Checking with <code>bugzero hunt</code> needs none.</p>
+  <h3>What is sent to the AI model?</h3>
+  <p>The error output, the files the errors name and listings of their folders, and only when a model is asked. With <code>--tools</code>, which is off by default, the model can also ask for other files in your project. Secret files and the contents of <code>node_modules</code>, <code>.git</code> and build output folders are not sent. The <a href="https://github.com/Saksham1800t/Bugzero/blob/main/docs/PRIVACY.md">privacy page</a> has the details.</p>
+  <h3>Which projects does it work with?</h3>
+  <p>Next.js, Vite, NestJS and other TypeScript or JavaScript projects using npm, pnpm, Yarn or Bun, including monorepos, plus Python, Go, Rust and Java.</p>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>BugZero is open source under the MIT license. <a href="https://github.com/Saksham1800t/Bugzero/issues">Report a problem</a> · <a href="https://github.com/Saksham1800t/Bugzero/blob/main/CHANGELOG.md">Changelog</a></p>
+  </div>
+</footer>
+</body>
+</html>
