@@ -10,6 +10,13 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+### Changed
+
+- The GitHub Action's bundle is now built with tsup 9. A bundled module that throws while loading is no longer
+  left half loaded. The Action's inputs and outputs are unchanged, and so is the `bugzero` package. tsup 9
+  states Node.js 22.18 or later for building; the bundle still builds on 22.12.0, and BugZero itself still
+  needs 22.12 or later.
+
 ## [1.0.5] - 2027-01-02
 
 ### Changed
