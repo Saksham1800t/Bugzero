@@ -10,6 +10,8 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 
 ## [Unreleased]
 
+## [1.0.6] - 2027-01-02
+
 ### Changed
 
 - The GitHub Action's bundle is now built with tsup 9. A bundled module that throws while loading is no longer
