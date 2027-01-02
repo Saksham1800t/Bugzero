@@ -4,7 +4,7 @@
   "description": "Autonomous AI-powered CLI and GitHub Action that detects build, lint, and test failures, generates multi-file patches, applies them atomically with fuzzy matching, and re-verifies until your project is green.",
   "license": "MIT",
   "author": "Saksham Agarwal (https://github.com/Saksham1800t)",
-  "homepage": "https://github.com/Saksham1800t/Bugzero#readme",
+  "homepage": "https://bugzero-cli.vercel.app/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Saksham1800t/Bugzero.git",

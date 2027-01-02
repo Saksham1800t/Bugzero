@@ -15,6 +15,11 @@ The entries for 0.0.30 to 0.0.44 were written afterwards from the history; see t
 - A website for BugZero, in `site/` (not part of the npm package): a home page, a guide to fixing build errors
   and a GitHub Action page, with illustrations, scroll effects and a sharing image.
 
+### Changed
+
+- The package's homepage is now the website, [bugzero-cli.vercel.app](https://bugzero-cli.vercel.app/), and both
+  READMEs link to it.
+
 ## [1.0.3] - 2026-12-29
 
 ### Changed

@@ -4,6 +4,8 @@
 
 ### Your build breaks. BugZero fixes it. Automatically.
 
+**[Website](https://bugzero-cli.vercel.app/)** · [Fix build errors with AI](https://bugzero-cli.vercel.app/fix-build-errors) · [GitHub Action](https://bugzero-cli.vercel.app/github-action)
+
 [![npm version](https://img.shields.io/npm/v/bugzero.svg?style=flat-square)](https://www.npmjs.com/package/bugzero)
 [![npm downloads](https://img.shields.io/npm/dm/bugzero.svg?style=flat-square)](https://www.npmjs.com/package/bugzero)
 [![CI](https://img.shields.io/github/actions/workflow/status/Saksham1800t/Bugzero/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/Saksham1800t/Bugzero/actions/workflows/ci.yml)
