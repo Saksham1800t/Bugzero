@@ -18,6 +18,11 @@ export default tseslint.config(
     },
   },
   {
+    // The website's script runs in the visitor's browser, not in Node.
+    files: ["site/assets/*.js"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     // Tests and the fake services they run against are written quickly around loose shapes.
     files: ["**/*.test.ts", "**/fake-*.ts", "**/validate-*.ts"],
     rules: { "@typescript-eslint/no-explicit-any": "off" },
