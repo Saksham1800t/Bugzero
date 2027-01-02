@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Action that fixes failed CI builds with AI | BugZero</title>
+<meta name="description" content="Add BugZero to GitHub Actions: when CI fails, it fixes the build with an AI model and opens a pull request for you to review. Setup and inputs.">
+<link rel="canonical" href="https://bugzero-cli.vercel.app/github-action">
+<meta name="theme-color" content="#0a0e14">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="BugZero">
+<meta property="og:title" content="GitHub Action that fixes failed CI builds with AI | BugZero">
+<meta property="og:description" content="When CI fails, get the fix as a pull request you can review before merging.">
+<meta property="og:url" content="https://bugzero-cli.vercel.app/github-action">
+<meta property="og:image" content="https://bugzero-cli.vercel.app/images/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BugZero: your build breaks, BugZero fixes it">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "BugZero",
+      "item": "https://bugzero-cli.vercel.app/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "GitHub Action",
+      "item": "https://bugzero-cli.vercel.app/github-action"
+    }
+  ]
+}
+</script>
+<script src="/assets/main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="progress" aria-hidden="true"></div>
+<div class="backdrop" aria-hidden="true">
+  <span class="grid" data-speed="-0.12"></span>
+  <span class="one" data-speed="0.18"></span>
+  <span class="two" data-speed="-0.14"></span>
+  <span class="three" data-speed="-0.3"></span>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="logo" href="/">🐛 BugZero</a>
+    <nav aria-label="Main">
+      <a href="/fix-build-errors">Fix build errors</a>
+      <a href="/github-action" aria-current="page">GitHub Action</a>
+      <a href="https://www.npmjs.com/package/bugzero">npm</a>
+      <a href="https://github.com/Saksham1800t/Bugzero">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="content">
+<article>
+<section class="hero">
+  <div class="wrap narrow">
+    <p class="crumbs"><a href="/">BugZero</a> › GitHub Action</p>
+    <h1>A GitHub Action that <span class="gradient">opens a pull request</span> with the fix</h1>
+    <p class="lead">When your CI workflow fails, BugZero can fix the build with an AI model and propose the change as a pull request, so nothing reaches your branch until you merge it.</p>
+    <figure class="figure reveal zoom">
+      <img src="/images/pull-request.svg" width="560" height="300" alt="Pull request opened by BugZero that changes item.price to item.priceCents">
+      <figcaption>Illustration of a pull request. The real one lists the root cause and the files changed.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <div class="wrap narrow">
+    <h2 class="reveal">The workflow</h2>
+    <p class="reveal">Save this as <code>.github/workflows/bugzero.yml</code>, and change <code>CI</code> to the name of your own workflow.</p>
+    <pre class="reveal from-left"><code>name: BugZero Auto-Fix
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+jobs:
+  fix:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_branch }}
+
+      - uses: pnpm/action-setup@v6 # or npm/yarn, whatever installs your project's dependencies
+      - run: pnpm install
+
+      - uses: Saksham1800t/Bugzero@v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          base-branch: ${{ github.event.workflow_run.head_branch }}
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}</code></pre>
+
+    <h2 class="reveal">Two things to set up</h2>
+    <ul>
+      <li class="reveal from-left">Add your model provider's API key as a repository secret.</li>
+      <li class="reveal from-right">In <strong>Settings → Actions → General</strong>, allow GitHub Actions to create and approve pull requests. Without this GitHub refuses to open one.</li>
+    </ul>
+
+    <h2 class="reveal">Inputs</h2>
+    <div class="scroll reveal">
+      <table>
+        <tr><th>Input</th><th>Default</th><th>What it does</th></tr>
+        <tr><td><code>path</code></td><td><code>.</code></td><td>The project to check and fix</td></tr>
+        <tr><td><code>max-attempts</code></td><td><code>3</code></td><td>Most fix attempts before giving up</td></tr>
+        <tr><td><code>timeout</code></td><td>none</td><td>Stops a command that runs longer than this many seconds</td></tr>
+        <tr><td><code>base-branch</code></td><td>current branch</td><td>Branch the pull request targets</td></tr>
+        <tr><td><code>github-token</code></td><td><code>github.token</code></td><td>Token that creates the branch and pull request</td></tr>
+      </table>
+    </div>
+    <p class="reveal">It sets two outputs, <code>fixed</code> and <code>pull-request-url</code>. If your project already passes, the step succeeds and opens nothing.</p>
+    <h2 class="reveal">What happens when CI fails</h2>
+    <ol>
+      <li class="reveal from-left">Your workflow finishes with a failure and this one starts.</li>
+      <li class="reveal from-right">It checks out the branch and installs your dependencies.</li>
+      <li class="reveal from-left">BugZero runs the checks, asks the model for a fix and verifies it.</li>
+      <li class="reveal from-right">If the checks pass, it commits the change to a new branch and opens a pull request.</li>
+    </ol>
+    <h2 class="reveal">Using another AI service</h2>
+    <p class="reveal">OpenRouter is the default. To call Claude, OpenAI or Gemini directly, set that model in <code>.bugzerorc</code> and pass <code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code> or <code>GEMINI_API_KEY</code> in place of the OpenRouter key.</p>
+    <h2 class="reveal">Install dependencies first</h2>
+    <p class="reveal">The Action checks and fixes the project as it is checked out. It installs nothing, so keep your install step before it.</p>
+    <p class="reveal"><a class="button primary" href="https://github.com/Saksham1800t/Bugzero">Read the source</a> <a class="button" href="/fix-build-errors">Use it on your own machine</a></p>
+  </div>
+</section>
+</article>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><a href="/">Home</a> · <a href="/fix-build-errors">Fix build errors with AI</a> · <a href="/github-action">GitHub Action</a> · <a href="https://github.com/Saksham1800t/Bugzero/blob/main/docs/PRIVACY.md">Privacy</a> · <a href="https://github.com/Saksham1800t/Bugzero/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/Saksham1800t/Bugzero/issues">Report a problem</a></p>
+    <p>BugZero is open source under the MIT license. The pictures on this site are illustrations, not screenshots.</p>
+  </div>
+</footer>
+</body>
+</html>

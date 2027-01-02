@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="480" viewBox="0 0 760 480" font-family="ui-monospace, SFMono-Regular, Consolas, Menlo, monospace">
+<defs>
+<linearGradient id="face" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a2331"/><stop offset="1" stop-color="#0d131c"/></linearGradient>
+<linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".07"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs>
+<rect x=".5" y=".5" width="759" height="479" rx="14" fill="url(#face)" stroke="#33415a"/>
+<path d="M1 42H759" stroke="#273241"/>
+<circle cx="22" cy="21" r="6" fill="#ff5f57"/><circle cx="42" cy="21" r="6" fill="#febc2e"/><circle cx="62" cy="21" r="6" fill="#28c840"/>
+<text x="380.0" y="26" fill="#9fadbd" font-size="13" text-anchor="middle">cart.ts</text>
+<rect x="1" y="43" width="150" height="436" fill="#0b1018" opacity=".7"/>
+<text x="18" y="72" font-size="13" xml:space="preserve"><tspan fill="#9fadbd">src</tspan></text>
+<text x="18" y="98" font-size="13" xml:space="preserve"><tspan fill="#e9f0f7">  cart.ts</tspan></text>
+<text x="18" y="124" font-size="13" xml:space="preserve"><tspan fill="#9fadbd">  index.ts</tspan></text>
+<text x="18" y="150" font-size="13" xml:space="preserve"><tspan fill="#9fadbd">  money.ts</tspan></text>
+<text x="18" y="176" font-size="13" xml:space="preserve"><tspan fill="#9fadbd">package.json</tspan></text>
+<text x="18" y="202" font-size="13" xml:space="preserve"><tspan fill="#9fadbd">tsconfig.json</tspan></text>
+<rect x="151" y="256" width="608" height="24" fill="#ff6b6b" opacity=".12"/>
+<text x="164" y="74" font-size="14" xml:space="preserve"><tspan fill="#54637a"> 1</tspan></text>
+<text x="204" y="74" font-size="14" xml:space="preserve"><tspan fill="#c297ff">export interface </tspan><tspan fill="#e8c16a">Item</tspan><tspan fill="#e9f0f7"> {</tspan></text>
+<text x="164" y="99" font-size="14" xml:space="preserve"><tspan fill="#54637a"> 2</tspan></text>
+<text x="204" y="99" font-size="14" xml:space="preserve"><tspan fill="#e9f0f7">  name: </tspan><tspan fill="#58a6ff">string</tspan><tspan fill="#e9f0f7">;</tspan></text>
+<text x="164" y="124" font-size="14" xml:space="preserve"><tspan fill="#54637a"> 3</tspan></text>
+<text x="204" y="124" font-size="14" xml:space="preserve"><tspan fill="#e9f0f7">  priceCents: </tspan><tspan fill="#58a6ff">number</tspan><tspan fill="#e9f0f7">;</tspan></text>
+<text x="164" y="149" font-size="14" xml:space="preserve"><tspan fill="#54637a"> 4</tspan></text>
+<text x="204" y="149" font-size="14" xml:space="preserve"><tspan fill="#e9f0f7">  quantity: </tspan><tspan fill="#58a6ff">number</tspan><tspan fill="#e9f0f7">;</tspan></text>
+<text x="164" y="174" font-size="14" xml:space="preserve"><tspan fill="#54637a"> 5</tspan></text>
+<text x="204" y="174" font-size="14" xml:space="preserve"><tspan fill="#e9f0f7">}</tspan></text>
+<text x="164" y="199" font-size="14" xml:space="preserve"><tspan fill="#54637a"> 6</tspan></text>
+<text x="164" y="224" font-size="14" xml:space="preserve"><tspan fill="#54637a"> 7</tspan></text>
+<text x="204" y="224" font-size="14" xml:space="preserve"><tspan fill="#c297ff">export function </tspan><tspan fill="#58a6ff">total</tspan><tspan fill="#e9f0f7">(items: Item[]): </tspan><tspan fill="#58a6ff">number</tspan><tspan fill="#e9f0f7"> {</tspan></text>
+<text x="164" y="249" font-size="14" xml:space="preserve"><tspan fill="#54637a"> 8</tspan></text>
+<text x="204" y="249" font-size="14" xml:space="preserve"><tspan fill="#c297ff">  return </tspan><tspan fill="#e9f0f7">items.reduce(</tspan></text>
+<text x="164" y="274" font-size="14" xml:space="preserve"><tspan fill="#54637a"> 9</tspan></text>
+<text x="204" y="274" font-size="14" xml:space="preserve"><tspan fill="#e9f0f7">    (sum, item) =&gt; sum + item.</tspan><tspan fill="#ff6b6b">price</tspan><tspan fill="#e9f0f7"> * item.quantity,</tspan></text>
+<text x="164" y="299" font-size="14" xml:space="preserve"><tspan fill="#54637a">10</tspan></text>
+<text x="204" y="299" font-size="14" xml:space="preserve"><tspan fill="#e9f0f7">    </tspan><tspan fill="#e8c16a">0</tspan><tspan fill="#e9f0f7">,</tspan></text>
+<text x="164" y="324" font-size="14" xml:space="preserve"><tspan fill="#54637a">11</tspan></text>
+<text x="204" y="324" font-size="14" xml:space="preserve"><tspan fill="#e9f0f7">  );</tspan></text>
+<text x="164" y="349" font-size="14" xml:space="preserve"><tspan fill="#54637a">12</tspan></text>
+<text x="204" y="349" font-size="14" xml:space="preserve"><tspan fill="#e9f0f7">}</tspan></text>
+<path d="M451 279 q4 -4 8 0 t8 0 t8 0 t8 0 t8 0" fill="none" stroke="#ff6b6b" stroke-width="1.6"/>
+<rect x="151" y="392" width="608" height="87" fill="#0b1018"/>
+<path d="M151 392H759" stroke="#273241"/>
+<text x="166" y="415" font-size="12" xml:space="preserve"><tspan fill="#9fadbd">PROBLEMS  1</tspan></text>
+<text x="166" y="440" font-size="14" xml:space="preserve"><tspan fill="#ff6b6b">✖ </tspan><tspan fill="#e9f0f7">TS2339: Property &#x27;price&#x27; does not exist on type &#x27;Item&#x27;.</tspan></text>
+<text x="166" y="464" font-size="13" xml:space="preserve"><tspan fill="#54637a">  src/cart.ts  line 9</tspan></text>
+
+<rect x=".5" y=".5" width="759" height="479" rx="14" fill="url(#sheen)"/>
+</svg>

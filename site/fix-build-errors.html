@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to fix build errors with AI from the CLI | BugZero</title>
+<meta name="description" content="A step-by-step guide to fixing TypeScript, lint and test errors with an AI command-line tool: find the failure, review the fix, check it and undo it.">
+<link rel="canonical" href="https://bugzero-cli.vercel.app/fix-build-errors">
+<meta name="theme-color" content="#0a0e14">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="BugZero">
+<meta property="og:title" content="How to fix build errors with AI from the CLI | BugZero">
+<meta property="og:description" content="Find the failure, review the AI's fix as a diff, check it and undo it if you need to.">
+<meta property="og:url" content="https://bugzero-cli.vercel.app/fix-build-errors">
+<meta property="og:image" content="https://bugzero-cli.vercel.app/images/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BugZero: your build breaks, BugZero fixes it">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/styles.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "BugZero",
+      "item": "https://bugzero-cli.vercel.app/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Fix build errors with AI",
+      "item": "https://bugzero-cli.vercel.app/fix-build-errors"
+    }
+  ]
+}
+</script>
+<script src="/assets/main.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="progress" aria-hidden="true"></div>
+<div class="backdrop" aria-hidden="true">
+  <span class="grid" data-speed="-0.12"></span>
+  <span class="one" data-speed="0.18"></span>
+  <span class="two" data-speed="-0.14"></span>
+  <span class="three" data-speed="-0.3"></span>
+</div>
+<header class="site">
+  <div class="wrap">
+    <a class="logo" href="/">🐛 BugZero</a>
+    <nav aria-label="Main">
+      <a href="/fix-build-errors" aria-current="page">Fix build errors</a>
+      <a href="/github-action">GitHub Action</a>
+      <a href="https://www.npmjs.com/package/bugzero">npm</a>
+      <a href="https://github.com/Saksham1800t/Bugzero">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="content">
+<article>
+<section class="hero">
+  <div class="wrap narrow">
+    <p class="crumbs"><a href="/">BugZero</a> › Fix build errors with AI</p>
+    <h1>How to fix build errors with AI <span class="gradient">from the command line</span></h1>
+    <p class="lead">Copying an error into a chat window loses the context around it. A command-line tool can read the failing files itself, change them, and run the build again to check the answer. Here is how to do that with BugZero.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap narrow">
+    <h2 class="reveal">1. Install it</h2>
+    <p class="reveal">You need Node.js 22.12 or later.</p>
+    <pre class="reveal from-left"><code>npm install -g bugzero</code></pre>
+
+    <h2 class="reveal">2. See what is failing, without AI</h2>
+    <p class="reveal"><code>bugzero hunt</code> runs your build, lint and tests and writes a report. It changes no source file and contacts no model unless you ask.</p>
+    <pre class="reveal from-left"><code>cd your-project
+bugzero hunt</code></pre>
+
+    <h2 class="reveal">3. Pick a model</h2>
+    <p class="reveal"><code>bugzero init</code> shows what it found in your project and helps you choose. Set the API key for that service in your environment, or use a local model through Ollama, which needs no key.</p>
+    <pre class="reveal from-left"><code>bugzero init</code></pre>
+
+    <h2 class="reveal">4. Fix it, reviewing each change</h2>
+    <p class="reveal">With <code>--approve</code>, BugZero shows the proposed change as a diff and asks before it writes anything.</p>
+    <pre class="reveal from-left"><code>bugzero rescue --approve</code></pre>
+    <figure class="figure reveal zoom">
+      <img src="/images/terminal-fix.svg" width="640" height="360" loading="lazy" alt="Terminal output of bugzero rescue fixing a TypeScript error and validating the build">
+      <figcaption>Illustration of a run that fixes one TypeScript error.</figcaption>
+    </figure>
+
+    <h2 class="reveal">5. Read the change, or undo it</h2>
+    <p class="reveal">A passing build does not prove a fix is right. Read the diff, and if you do not want it, put your files back.</p>
+    <pre class="reveal from-left"><code>bugzero undo</code></pre>
+  </div>
+</section>
+
+<section>
+  <div class="wrap narrow">
+    <h2 class="reveal">Common TypeScript build errors</h2>
+    <h3 class="reveal">TS2339: Property does not exist on type</h3>
+    <p class="reveal">The code reads a field the type does not have, often after a rename. The fix is to use the new name or to add the field to the type.</p>
+    <figure class="figure reveal zoom">
+      <img src="/images/editor-error.svg" width="760" height="480" loading="lazy" alt="Editor highlighting error TS2339 on item.price in cart.ts">
+      <figcaption>Illustration of the error.</figcaption>
+    </figure>
+    <h3 class="reveal">TS2307: Cannot find module</h3>
+    <p class="reveal">An import points at a file that moved or was misspelled, or at a package that is not installed. Correct the path in the first case. Install the package yourself in the second.</p>
+    <h3 class="reveal">TS2322: Type is not assignable</h3>
+    <p class="reveal">A value does not match the type it is given to. Check which side is wrong before changing either: widening a type to silence the error can hide a real bug.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap narrow">
+    <h2 class="reveal">Lint and test failures</h2>
+    <p class="reveal">The same command covers them. BugZero runs build, then lint, then tests, and counts it as progress when a later step is now the one failing. With Jest or Vitest it re-runs just the failing test files between attempts, then the full checks before calling anything fixed.</p>
+    <h2 class="reveal">Tips for better fixes</h2>
+    <ul>
+      <li class="reveal from-left">Commit your work first, so the change is easy to read and to drop.</li>
+      <li class="reveal from-right">Set <code>--timeout</code> if a command can hang, such as tests that wait on a server.</li>
+      <li class="reveal from-left">Keep files that must not change in the <code>protect</code> list of <code>.bugzerorc</code>.</li>
+      <li class="reveal from-right">Run <code>bugzero rescue --print-prompt</code> once to see what your model would receive.</li>
+      <li class="reveal from-left">Read fixes to tests carefully: a test can be made to pass by weakening it.</li>
+    </ul>
+    <h2 class="reveal">When not to rely on it</h2>
+    <p class="reveal">A missing package, a wrong environment variable or a service that is down is not a code error, and editing source files will not solve it. Nor is a design problem that needs a decision from you.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap narrow">
+    <h2 class="reveal">Other languages</h2>
+    <p class="reveal">The same two commands work in Python, Go, Rust and Java projects. In Python, tests run with pytest by default. Add build and lint commands, such as mypy and ruff, in a <code>.bugzerorc</code> file.</p>
+    <p class="reveal"><a class="button primary" href="/github-action">Fix failures in CI instead</a> <a class="button" href="https://www.npmjs.com/package/bugzero">Get it on npm</a></p>
+  </div>
+</section>
+</article>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><a href="/">Home</a> · <a href="/fix-build-errors">Fix build errors with AI</a> · <a href="/github-action">GitHub Action</a> · <a href="https://github.com/Saksham1800t/Bugzero/blob/main/docs/PRIVACY.md">Privacy</a> · <a href="https://github.com/Saksham1800t/Bugzero/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/Saksham1800t/Bugzero/issues">Report a problem</a></p>
+    <p>BugZero is open source under the MIT license. The pictures on this site are illustrations, not screenshots.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -3,4 +3,10 @@
   <url>
     <loc>https://bugzero-cli.vercel.app/</loc>
   </url>
+  <url>
+    <loc>https://bugzero-cli.vercel.app/fix-build-errors</loc>
+  </url>
+  <url>
+    <loc>https://bugzero-cli.vercel.app/github-action</loc>
+  </url>
 </urlset>
